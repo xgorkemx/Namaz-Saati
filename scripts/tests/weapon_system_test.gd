@@ -322,6 +322,15 @@ func _run() -> void:
 	_check("x_pistol_slide_lock_auto_reload", locked and auto_reload and not r.slide_locked
 		and c.inventory.mag(&"pistol_heavy") == r.data.magazine_size, "locked=%s auto_reload=%s" % [locked, auto_reload])
 
+	# Frame-hitch stability: the recoil / sway springs must stay bounded when
+	# frames are long (a 4 fps hitch used to flip the weapon around).
+	r.kick(1.0)
+	var spring_max := 0.0
+	for i in 8:
+		r._update_springs(0.25)
+		spring_max = maxf(spring_max, r._kick.length() + absf(r._kick_yaw) + r._sway.length())
+	_check("x_low_fps_spring_stability", spring_max < 0.5, "max=%.3f" % spring_max)
+
 	# Weapon wheel with the stats card (screenshot only).
 	if main.combat_hud:
 		main.combat_hud.weapon_wheel.open()

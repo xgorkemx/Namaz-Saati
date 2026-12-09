@@ -87,6 +87,7 @@ var _socket_local := {}
 var _clip := &""
 
 # Recoil spring: x = back (m), y = muzzle climb (rad), z = roll (rad)
+const SPRING_STEP := 1.0 / 240.0
 var _kick := Vector3.ZERO
 var _kick_v := Vector3.ZERO
 var _kick_yaw := 0.0
@@ -441,25 +442,27 @@ func _solve(_delta: float) -> void:
 
 
 func _update_springs(delta: float) -> void:
-	# Critically-damped-ish springs for recoil and sway.
+	# Recoil / sway springs, integrated in small fixed sub-steps so they stay
+	# stable at any frame rate (a long frame hitch must not flip the weapon).
+	var dt := minf(delta, 0.1)
+	var steps := maxi(1, ceili(dt / SPRING_STEP))
+	var h := dt / steps
 	var k := 320.0
 	var c := 26.0
-	var steps := 2
-	var h := delta / steps
+	# Sway from yaw rate.
+	var yaw := model.global_rotation.y
+	var rate := wrapf(yaw - _prev_yaw, -PI, PI) / maxf(delta, 1e-4)
+	var target := Vector2(clampf(-rate * 0.012, -0.08, 0.08), 0.0)
+	_prev_yaw = yaw
 	for i in steps:
 		_kick_v += (-k * _kick - c * _kick_v) * h
 		_kick += _kick_v * h
 		_kick_yaw_v += (-k * _kick_yaw - c * _kick_yaw_v) * h
 		_kick_yaw += _kick_yaw_v * h
+		_sway_v += ((target - _sway) * 120.0 - _sway_v * 18.0) * h
+		_sway += _sway_v * h
 	_fire_slide = maxf(_fire_slide - delta / 0.07, 0.0)
 	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-6.0 * delta))
-	# Sway from yaw rate.
-	var yaw := model.global_rotation.y
-	var rate := wrapf(yaw - _prev_yaw, -PI, PI) / maxf(delta, 1e-4)
-	var target := Vector2(clampf(-rate * 0.012, -0.08, 0.08), 0.0)
-	_sway_v += ((target - _sway) * 120.0 - _sway_v * 18.0) * delta
-	_sway += _sway_v * delta
-	_prev_yaw = yaw
 
 
 func _socket_world(kind: String) -> Transform3D:
