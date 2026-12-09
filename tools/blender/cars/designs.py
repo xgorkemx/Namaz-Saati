@@ -101,6 +101,62 @@ def surface_point(ctx, view, a, b, push=0.0):
     return loc + nor * push, nor
 
 
+def _span_in(outline, x):
+    """Lowest and highest crossing of the vertical line `x` with a closed outline."""
+    zs = []
+    n = len(outline)
+    for i in range(n):
+        (x0, z0), (x1, z1) = outline[i], outline[(i + 1) % n]
+        if (x0 - x) * (x1 - x) <= 0 and x0 != x1:
+            zs.append(z0 + (z1 - z0) * (x - x0) / (x1 - x0))
+    return (min(zs), max(zs)) if len(zs) >= 2 else None
+
+
+def grille_3d(ctx, name, outline, view="front", slat_dx=0.045, slat_w=0.010, slat_depth=0.020,
+              frame_w=0.026, frame_depth=0.024, mat="Chrome", base=0.003):
+    """Real-relief grille: dark backing, a raised frame around the outline and
+    upright blades standing out of the surface (not flat decals)."""
+    P, M = ctx.P, ctx.M
+    out = P.patch(name + "_back", outline, view, M["Gap"], lift=0.0018, mirror=False)
+    up = Vector((0, 0, 1))
+    # Frame: a bar following the outline.
+    pts = [surface_point(ctx, view, a, b, push=base) for a, b in outline]
+    frames = []
+    for i, (p, n) in enumerate(pts):
+        tng = pts[(i + 1) % len(pts)][0] - pts[i - 1][0]
+        frames.append((p, n, n.cross(tng)))
+    out.append(cl.blade_along(name + "_frame", frames, frame_w, frame_depth, M[mat], closed=True))
+    # Upright slats.
+    xs = [a for a, _ in outline]
+    x0, x1 = min(xs), max(xs)
+    k = int((x1 - x0) / slat_dx)
+    for i in range(1, k):
+        x = x0 + (x1 - x0) * i / k
+        span = _span_in(outline, x)
+        if span is None:
+            continue
+        z0, z1 = span[0] + frame_w * 0.4, span[1] - frame_w * 0.4
+        fr = []
+        for j in range(9):
+            p, n = surface_point(ctx, view, x, z0 + (z1 - z0) * j / 8, push=base)
+            fr.append((p, n, n.cross(up)))
+        out.append(cl.blade_along(f"{name}_slat{i}", fr, slat_w, slat_depth, M[mat]))
+    return out
+
+
+def blade_on_surface(ctx, name, pts2d, view, width, depth, mat, base=0.0013, mirror=True):
+    """Raised bar along a 2D path on the surface (bumper blades, trim)."""
+    out = []
+    for sx in ((1, -1) if mirror else (1,)):
+        pts = [surface_point(ctx, view, sx * a, b, push=base) for a, b in pts2d]
+        fr = []
+        for i, (p, n) in enumerate(pts):
+            tng = pts[min(i + 1, len(pts) - 1)][0] - pts[max(i - 1, 0)][0]
+            fr.append((p, n, n.cross(tng)))
+        out.append(cl.blade_along(f"{name}{'' if sx > 0 else '_m'}", fr, width, depth, ctx.M[mat]))
+    return out
+
+
 def exhaust(ctx, x, z, r=0.042, depth=0.12, out_=0.025, oval=1.0):
     """Hollow tip: polished outer pipe, rolled lip, dark inner pipe and back."""
     loc, nor = surface_point(ctx, "rear", x, z)
@@ -374,25 +430,38 @@ def rear_wing(ctx, s_wing, z, span=1.62, chord=0.30, strut_x=0.42):
 def terra_details(ctx):
     B, P, M = ctx.B, ctx.P, ctx.M
     out = []
-    # --- Front: closed EV face, full-width light bar, split headlights ------
-    out += P.strip("LightBarBase", [(-0.80, 0.885), (0.0, 0.90), (0.80, 0.885)], 0.032, "front", M["Trim"],
-                   lift=0.0018)
-    out += P.strip("LightBar", [(-0.78, 0.887), (0.0, 0.902), (0.78, 0.887)], 0.008, "front", M["Headlight"],
-                   lift=0.0036)
-    hl = cl.chaikin([(0.50, 0.80), (0.80, 0.815), (0.92, 0.86), (0.88, 0.875), (0.62, 0.86), (0.48, 0.835)], 2)
+    # --- Front: upright face, 3D grille, corner headlights, sculpted bumper -----
+    grille = cl.chaikin([(-0.40, 0.935), (0.40, 0.935), (0.445, 0.905), (0.455, 0.655), (0.415, 0.615),
+                         (-0.415, 0.615), (-0.455, 0.655), (-0.445, 0.905)], 2)
+    out += grille_3d(ctx, "Grille", grille)
+    hl = cl.chaikin([(0.485, 0.848), (0.80, 0.842), (0.885, 0.868), (0.875, 0.918), (0.62, 0.926),
+                     (0.495, 0.892)], 2)
     out += light_unit(ctx, "Headlight", hl, "front", inner=[
-        ("poly", cl.rounded_rect(0.62, 0.829, 0.08, 0.022, 0.008, 3), "Headlight"),
-        ("poly", cl.rounded_rect(0.75, 0.836, 0.08, 0.022, 0.008, 3), "Headlight"),
+        # signature: two blades joined at the outer end, like a "]"
+        ("strip", [(0.56, 0.913), (0.845, 0.906), (0.858, 0.876), (0.845, 0.852), (0.60, 0.857)], 0.006,
+         "Headlight"),
+        ("poly", cl.ellipse(0.66, 0.882, 0.025, 0.021, 20), "Chrome"),
+        ("poly", cl.ellipse(0.66, 0.882, 0.016, 0.014, 20), "Headlight"),
+        ("poly", cl.ellipse(0.755, 0.881, 0.025, 0.021, 20), "Chrome"),
+        ("poly", cl.ellipse(0.755, 0.881, 0.016, 0.014, 20), "Headlight"),
     ])
-    out += plate(ctx, "PlateFront", 0.0, 0.66, "front")
-    low = cl.chaikin([(-0.52, 0.41), (0.52, 0.41), (0.60, 0.48), (0.55, 0.58), (-0.55, 0.58), (-0.60, 0.48)], 2)
+    out += plate(ctx, "PlateFront", 0.0, 0.522, "front")
+    # Bumper corners: tall intakes with a chrome blade and an LED fog strip.
+    side = cl.chaikin([(0.585, 0.44), (0.745, 0.44), (0.775, 0.50), (0.765, 0.625), (0.60, 0.625),
+                       (0.575, 0.58)], 2)
+    out += opening(ctx, "SideIntake", side, "front", surround="Trim",
+                   slats=hslats(0.59, 0.76, 0.45, 0.57, 2, 0.01), slat_mat="TrimMatte")
+    out += P.strip("Fog", [(0.62, 0.60), (0.74, 0.60)], 0.010, "front", M["Headlight"], lift=0.0054,
+                   mirror=True, skirt=True)
+    out += blade_on_surface(ctx, "SideBlade", [(0.79, 0.45), (0.795, 0.54), (0.785, 0.63)], "front",
+                            0.016, 0.014, "Chrome")
+    # Lower intake across the bumper with a chrome lip under it.
+    low = cl.chaikin([(-0.54, 0.392), (0.54, 0.392), (0.57, 0.425), (0.55, 0.452), (-0.55, 0.452),
+                      (-0.57, 0.425)], 2)
     out += opening(ctx, "LowerGrille", low, "front", mirror=False, surround="Trim",
-                   slats=hslats(-0.56, 0.56, 0.42, 0.57, 4, 0.03), slat_mat="Aluminium")
-    curtain = cl.rounded_rect(0.70, 0.56, 0.035, 0.20, 0.015, 3)
-    out += opening(ctx, "AeroCurtain", curtain, "front", surround="Trim")
-    out += P.strip("Fog", [(0.64, 0.70), (0.78, 0.705)], 0.012, "front", M["Headlight"], lift=0.0018, mirror=True)
-    skid = cl.rounded_rect(0.0, 0.375, 0.86, 0.05, 0.02, 3)
-    out += P.patch("SkidFront", skid, "front", M["Aluminium"], lift=0.0018)
+                   slats=mesh_grid(-0.55, 0.55, 0.395, 0.45, 22, 2), slat_mat="TrimMatte")
+    out += blade_on_surface(ctx, "BumperLip", [(-0.60, 0.378), (-0.3, 0.372), (0.0, 0.371), (0.3, 0.372),
+                                               (0.60, 0.378)], "front", 0.012, 0.010, "Chrome", mirror=False)
     # Bonnet shut line (top view: a = x, b = s)
     out += P.strip("HoodGap", [(-0.80, 3.90), (-0.70, 4.62), (0.0, 4.72), (0.70, 4.62), (0.80, 3.90)], 0.004, "top",
                    M["Gap"], lift=0.0018)
@@ -461,13 +530,14 @@ TERRA_EV = {
     "stations": 72,
     "curves": {
         "z_bot": K({0.0: 0.38, 0.35: 0.25, 1.0: 0.205, 3.96: 0.205, 4.55: 0.27, 4.90: 0.36}),
-        "hw": K({0.0: 0.82, 0.15: 0.91, 0.55: 0.945, 1.0: 0.955, 2.5: 0.95, 3.96: 0.95, 4.5: 0.92, 4.75: 0.86,
-                 4.90: 0.76}),
+        "hw": K({0.0: 0.82, 0.15: 0.91, 0.55: 0.945, 1.0: 0.955, 2.5: 0.95, 3.96: 0.95, 4.5: 0.925, 4.75: 0.88,
+                 4.90: 0.80}),
         "z_wide": K({0.0: 0.66, 1.0: 0.64, 2.5: 0.60, 3.96: 0.64, 4.9: 0.60}),
-        "z_sh": K({0.0: 1.02, 0.4: 1.08, 1.2: 1.09, 2.5: 1.07, 3.4: 1.05, 3.96: 1.02, 4.5: 0.98, 4.9: 0.90}),
-        "hw_sh": K({0.0: 0.78, 0.25: 0.85, 1.0: 0.885, 2.5: 0.875, 3.4: 0.885, 4.2: 0.875, 4.6: 0.83, 4.9: 0.70}),
+        "z_sh": K({0.0: 1.02, 0.4: 1.08, 1.2: 1.09, 2.5: 1.07, 3.4: 1.05, 3.96: 1.03, 4.5: 1.0, 4.9: 0.955}),
+        "hw_sh": K({0.0: 0.78, 0.25: 0.85, 1.0: 0.885, 2.5: 0.875, 3.4: 0.885, 4.2: 0.88, 4.6: 0.85, 4.9: 0.74}),
         "top": K({0.0: 1.07, 0.08: 1.14, 0.25: 1.40, 0.45: 1.54, 0.8: 1.59, 1.5: 1.62, 2.6: 1.625, 3.0: 1.60,
-                  3.3: 1.48, 3.55: 1.31, 3.78: 1.14, 3.96: 1.10, 4.5: 1.04, 4.8: 0.98, 4.9: 0.93}),
+                  3.3: 1.48, 3.55: 1.31, 3.78: 1.14, 3.96: 1.11, 4.5: 1.065, 4.8: 1.025, 4.9: 0.975}),
+        "hood_dome": K({3.82: 0.0, 3.98: 0.012, 4.2: 0.02, 4.62: 0.02, 4.84: 0.01, 4.9: 0.0}),
         "cab": K({0.0: 0.0, 0.03: 0.0, 0.09: 1.0, 3.72: 1.0, 3.86: 0.0, 4.9: 0.0}),
         "hw_roof": K({0.1: 0.66, 0.5: 0.70, 1.5: 0.72, 3.0: 0.71, 3.5: 0.76, 3.78: 0.80}),
     },

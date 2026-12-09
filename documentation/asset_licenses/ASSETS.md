@@ -76,3 +76,13 @@ tabancaların kutu şarjörü, tüm silah animasyonları (kod ile yazılmış kl
 - **Mixamo:** Adobe girişi gerektiriyor, otomatik indirilemedi. **Sketchfab:** indirme için hesap/API anahtarı gerekiyor.
 - **Freesound:** API anahtarı gerekiyor; yerine CC0 OpenGameArt kütüphaneleri kullanıldı.
 - **Kenney:** incelenen CC0 paketlerinde gerçekçi ateşli silah modeli bulunamadı (silah içerenler stilize/bilim-kurgu).
+
+## PART 4 — Blender ile tasarlanan araçlar
+
+| İçerik | Kaynak | Lisans | Proje yolu | Not |
+|---|---|---|---|---|
+| Solano Aurora GT, Terra EV, Vento R modelleri | Bu projede Python ile koddan üretildi (`tools/blender/cars/`) | Projenin kendi içeriği | `assets/vehicles/solano/*.glb` | Harici model, doku veya logo yok; yalnız düz PBR malzemeler. Gerçek marka adı, logo veya gövde tasarımı kopyalanmadı. Kullanıcının verdiği referans görseller yalnız detay seviyesine örnek olarak kullanıldı, projeye eklenmedi. |
+| Stüdyo render'larının ortam ışığı (`city.exr`) | Blender ile birlikte gelir: `datafiles/studiolights/world/` (Poly Haven) | CC0 1.0 (aynı klasördeki `license.txt`) | — | Yalnız `documentation/screenshots/cars/render_*` görsellerinde kullanıldı; oyuna ve repoya eklenmedi. |
+
+Kullanılan araçlar: Blender 5.3 (GPL; yalnız araç olarak kullanıldı, çıktılar projeye aittir) ve kurulu Blender
+skill'leri (`blender-asset-qa` QA betiği, `blender-export-pipelines` GLB dışa aktarımı).

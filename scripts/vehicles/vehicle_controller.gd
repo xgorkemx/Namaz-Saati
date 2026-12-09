@@ -280,6 +280,15 @@ func _setup_detailed_materials(mi: MeshInstance3D) -> void:
 			"Chrome", "Mirror":
 				mat.metallic = 1.0
 				mat.roughness = 0.06
+			# Fully metallic alloy only mirrors the dark street (there are no
+			# reflection probes): keep part of the base colour as diffuse.
+			"Rim":
+				mat.albedo_color = src.albedo_color.lightened(0.25)
+				mat.metallic = 0.7
+				mat.roughness = 0.3
+			"RimAccent", "BrakeDisc":
+				mat.metallic = 0.8
+				mat.roughness = maxf(src.roughness, 0.22)
 		mi.set_surface_override_material(s, mat)
 
 

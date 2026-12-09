@@ -378,6 +378,8 @@ class Body:
         self.top = Curve(c["top"])
         self.cab = Curve(c["cab"])
         self.hr = Curve(c["hw_roof"])
+        # Optional raised centre panel on the hood (power dome), metres by s.
+        self.dome = Curve(c["hood_dome"]) if "hood_dome" in c else None
         self.flare = D.get("flare", 0.0)
         self.flare_len = D.get("flare_len", 0.42)
         self.bow = D.get("glass_bow", 0.012)
@@ -417,9 +419,15 @@ class Body:
         ]
         # Deck (hood / trunk / engine cover) shape.
         deck = []
+        dome = max(self.dome(s), 0.0) if self.dome else 0.0
         for i in range(1, UPPER_N + 1):
             u = i / UPPER_N
-            deck.append((hs * (1.0 - u), zs + (zt - zs) * (1.0 - (1.0 - u) ** 2.4)))
+            x = hs * (1.0 - u)
+            z = zs + (zt - zs) * (1.0 - (1.0 - u) ** 2.4)
+            if dome > 0.0:
+                # flat-topped dome with two crisp shoulders (hood creases)
+                z += dome * smoothstep(0.64 * hs, 0.44 * hs, x)
+            deck.append((x, z))
         # Greenhouse shape.
         h = max(zt - zs, 0.0)
         cab = [(hs - 0.035, zs + min(0.02, 0.1 * h))]
@@ -1194,6 +1202,40 @@ def tube_along(name, pts, radius, mat, segs=12, caps=True):
         bm.faces.new(rings[0][::-1])
         bm.faces.new(rings[-1])
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return bm_object(name, bm, mat)
+
+
+def blade_along(name, frames, width, depth, mat, closed=False, base_face=False):
+    """Rectangular bar along a surface: frames are (point, normal, side) with
+    `side` the in-surface direction across the bar. The bar's base sits on the
+    surface and it stands `depth` out of it (grille slats, frames, blades).
+    The base face is left out unless asked for: it lies on the body."""
+    bm = bmesh.new()
+    rings, mids = [], []
+    for p, n, sd in frames:
+        p, n, sd = Vector(p), Vector(n).normalized(), Vector(sd).normalized()
+        h = sd * (width * 0.5)
+        rings.append([bm.verts.new(q) for q in (p - h, p + h, p + h + n * depth, p - h + n * depth)])
+        mids.append(p + n * (depth * 0.5))
+    m = len(rings) if closed else len(rings) - 1
+    for i in range(m):
+        j = (i + 1) % len(rings)
+        a, b = rings[i], rings[j]
+        mid = (mids[i] + mids[j]) * 0.5
+        for k in range(4):
+            if k == 0 and not base_face:
+                continue
+            k2 = (k + 1) % 4
+            f = bm.faces.new((a[k], a[k2], b[k2], b[k]))
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median() - mid) < 0:
+                f.normal_flip()
+    if not closed:
+        for r, mid, nb in ((rings[0], mids[0], mids[1]), (rings[-1], mids[-1], mids[-2])):
+            f = bm.faces.new(r)
+            f.normal_update()
+            if f.normal.dot(mid - nb) < 0:
+                f.normal_flip()
     return bm_object(name, bm, mat)
 
 

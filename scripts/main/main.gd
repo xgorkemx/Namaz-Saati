@@ -88,6 +88,10 @@ func _ready() -> void:
 			var ws: Node = load("res://scripts/tests/weapon_screenshots.gd").new()
 			ws.name = "WeaponScreenshots"
 			add_child(ws)
+		elif a.begins_with("--carshots="):
+			var cs: Node = load("res://scripts/tests/car_screenshots.gd").new()
+			cs.name = "CarScreenshots"
+			add_child(cs)
 
 
 ## Part 2 weapon system: inventory (all weapons owned for now), effects,

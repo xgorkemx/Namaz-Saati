@@ -4,7 +4,8 @@ Godot 4 ile geliştirilen, **özgün** bir kıyı şehri olan Port Solano'da ge�
 üçüncü şahıs aksiyon oyunu. GTA VI'nın türünden ve hissinden *esinlenir*; hiçbir GTA karakteri, logosu,
 haritası, markası, müziği veya varlığı kullanılmaz.
 
-> **Durum:** Aşama 2 (şehir ortamı genişletmesi) tamamlandı. Aşama 3'e geçmeden önce onay bekleniyor.
+> **Durum:** Aşama 1–2, PART 2 (silah sistemi), PART 3 (araç tuşları) ve PART 4 (Blender ile tasarlanan 3 yeni
+> araç) tamamlandı. Sonraki aşamaya geçmeden önce onay bekleniyor.
 
 ## Çalıştırma
 
@@ -149,6 +150,35 @@ Ekran görüntüleri: `documentation/screenshots/phase2/` (gündüz ve gece).
 Ekran görüntüleri: `documentation/screenshots/part2/` (tabanca / tüfek nişan ve ateş, isabet izleri, şarjör değiştirme,
 çömelerek nişan, NPC isabeti, pompalı fişek doldurma, dürbün, silah çarkı, tüfekle koşu).
 
+## PART 4 — Blender ile tasarlanan araçlar
+
+Şehirde üç yeni, özgün araç var. Hepsi başlangıç noktasının yanında, caddenin doğu kaldırımına park edilmiş:
+
+| Araç | Tip | Öne çıkan | Üçgen |
+|---|---|---|---|
+| **Solano Aurora GT** | Kırmızı, önden motorlu coupe (arkadan itiş) | Sarı kaliper, dörtlü egzoz, taba iç döşeme | 113 bin |
+| **Solano Terra EV** | Petrol yeşili elektrikli SUV (dört çeker) | Kabartmalı krom ızgara, kabarık kaput, siyah yüzen tavan, tavan rayları, türbin jant | 128 bin |
+| **Solano Vento R** | Gümüş, ortadan motorlu süper otomobil (dört çeker) | Cam altında motor, yan hava girişi, arka kanat | 132 bin |
+
+* Modeller Blender 5.3'te Python ile **koddan üretilir**: `tools/blender/cars/` (`designs.py` tasarımlar,
+  `car_lib.py` gövde, detay ve tekerlek üretimi, `build_car.py` komut satırı). Gerçek marka, logo veya tasarım
+  kopyalanmadı.
+* **Detaylar:**
+  * Cam: ön, arka ve yan camlar; siyah serigrafi bantları; içerisi görünüyor.
+  * Işıklar: lensli farlar ve stoplar, sinyaller.
+  * Gövde: ızgaralar, kapı aralıkları ve kolları, aynalar, plaka yuvası, içi boş egzozlar.
+  * Tekerlek: diş oluklu lastikler, jant kolları ve bijonlar, delikli fren diskleri, fren kaliperleri.
+  * İç mekân: gösterge paneli ve ekranlar, direksiyon, koltuklar, konsol.
+* **Oyunda:**
+  * Dört tekerlek ayrı döner; kaliperler direksiyonla döner ama tekerlekle dönmez.
+  * Boya vernikli; cam yarı saydam.
+  * Farlar (E) far ve stop elemanlarını yakar.
+  * Kaput kamerası (C) her araçta kendi yüksekliğinde.
+* Ölçülen 0–100 km/s süreleri: Aurora GT 5.2 sn, Terra EV 5.5 sn, Vento R 3.9 sn.
+
+Ayrıntılar, QA sonuçları ve bilinen sınırlamalar: `documentation/development_log/2026-12-09_part4_araclar.md`.
+Ekran görüntüleri: `documentation/screenshots/cars/` (Blender render'ları ve oyun içi görüntüler).
+
 ## Mimari
 
 ```
@@ -214,8 +244,12 @@ godot --headless --path . -- --weapontest --no-mouse-capture --no-npcs
 godot --headless --path . res://scenes/tests/npc_damage_test.tscn
 # Ekran görüntüleriyle:
 godot --path . -- --autotest --no-mouse-capture --shots=/tmp/shots
-# Araç sürüş testi (sürüş yüksekliği, 0-100, fren mesafesi, geri vites):
-godot --headless --path . res://scenes/tests/vehicle_handling_test.tscn
+# Araç sürüş testi (sürüş yüksekliği, 0-100, fren mesafesi, geri vites; varsayılan sedan):
+godot --headless --path . res://scenes/tests/vehicle_handling_test.tscn -- --vehicle=res://data/vehicles/vento_r.tres
+# Yeni araçların oyun içi ekran görüntüleri (çapraz, jant, kabin, akşam farlar, sürüş, kaput kamerası):
+godot --path . -- --carshots=/tmp/cars --no-mouse-capture --no-npcs
+# Araç modellerini Blender'da yeniden üretme (render ve GLB):
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/cars/build_car.py -- --car terra_ev --out /tmp/terra_ev.glb
 # Şehir önizleme kameraları (--only=..., --time=21.5 gece, --east Doğu Çarşı'yı da kur):
 godot --path . res://scenes/tests/city_preview.tscn -- --out=/tmp/city
 # Şehir QA: yol ağı bağlantısı, şeritler boş/kesintisiz, bina çakışması, kaldırımda yürünebilirlik:
@@ -227,4 +261,5 @@ godot --path . res://scenes/tests/perf_benchmark.tscn -- --label=test --out=/tmp
 ```
 
 ## Lisans
-Kod: proje sahibine aittir. Asset'lerin hepsi CC0'dır; ayrıntılar `documentation/asset_licenses/ASSETS.md` dosyasındadır.
+Kod: proje sahibine aittir. Harici asset'lerin hepsi CC0'dır; PART 4 araçları bu projede üretildi. Ayrıntılar
+`documentation/asset_licenses/ASSETS.md` dosyasındadır.
