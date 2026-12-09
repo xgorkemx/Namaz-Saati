@@ -33,3 +33,7 @@ Her adım, ortak bir `RegionBuildContext` (`scripts/world/region_build_context.g
 - Global shader parametresi `city_night` (0 = gündüz, 1 = gece). Lighting ajanı sürer; gece pencere ışıkları ve emissive materyaller bu değeri okur.
 - Her ajan kendi notlarını `documentation/development_log/phase2_<ajan>.md` dosyasına, lisans kayıtlarını `documentation/asset_licenses/phase2_<ajan>.md` dosyasına yazar.
 - Testler: `godot --headless --path . -- --autotest --no-mouse-capture` (21 kontrol) geçmeye devam etmelidir.
+
+## Uygulama notu (sonradan eklendi)
+Paralel ajanlar araştırma aşamasında hesap kullanım limitine takıldı. Plan ve sahiplik sınırları korunarak işler koordinatör
+tarafından sırayla tamamlandı. Ayrıntılar: `2026-12-09_asama2.md`.

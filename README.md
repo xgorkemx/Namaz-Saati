@@ -4,7 +4,7 @@ Godot 4 ile geliştirilen, **özgün** bir kıyı şehri olan Port Solano'da ge�
 üçüncü şahıs aksiyon oyunu. GTA VI'nın türünden ve hissinden *esinlenir*; hiçbir GTA karakteri, logosu,
 haritası, markası, müziği veya varlığı kullanılmaz.
 
-> **Durum:** Aşama 1 (temel prototip) tamamlandı. Sonraki aşamaya geçmeden önce onay bekleniyor.
+> **Durum:** Aşama 2 (şehir ortamı genişletmesi) tamamlandı. Aşama 3'e geçmeden önce onay bekleniyor.
 
 ## Çalıştırma
 
@@ -37,6 +37,7 @@ haritası, markası, müziği veya varlığı kullanılmaz.
 | Far / Korna | H / Q |
 
 Sistem: **Esc** duraklat · **F5** hızlı kayıt · **F9** hızlı yükle · **F8** grafik kalitesi · **F1** kontroller · **F3** hata ayıklama.
+Zaman: **T** saati 1 saat ileri al · **N** gün/gece döngüsünü başlat/durdur (varsayılan: 1 oyun günü = 24 dakika).
 
 ## Aşama 1 içeriği
 
@@ -60,6 +61,47 @@ Sistem: **Esc** duraklat · **F5** hızlı kayıt · **F9** hızlı yükle · **
 - **Grafik:** PBR, AgX tonemap, SSAO/SSIL/SSR/glow/hacimsel sis (Forward+), derinlik sisi ve hava perspektifi kullanılır.
   4 kalite ön ayarı vardır. Performans için MultiMesh ile toplu çizim, importer LOD'ları, görünürlük mesafeleri ve occluder'lar kullanılır.
 
+## Aşama 2 içeriği — şehir ortamı genişletmesi
+
+Ekran görüntüleri: `documentation/screenshots/phase2/` (gündüz ve gece).
+
+- **Harita genişlemesi:** Yeni bölge **Doğu Çarşı (commercial_east)**, x = 111…399. Merkezin doğu kenarına bağlanır ve merkezin
+  koordinatları değişmez. Üç doğu–batı caddesi x = 111'de kesintisiz devam eder (`region_seam_test`).
+  Kuzey/güney/doğu kenarlarında gelecek bölgeler için 11 bağlantı noktası bırakıldı. Yeni planlı bölge: `commercial_east_outer`.
+  Şehirde artık 21 kavşak, 115 bina, 2 park, 2 meydan ve 2 otopark var.
+- **Yollar:** Her ızgara çizgisinin bir sınıfı var. **Cadde** iki yönde 2'şer şeritlidir: çift sarı orta çizgi ve kesikli şerit
+  çizgileri. **Ara sokak** iki yönde 1'er şeritlidir: kesikli orta çizgi ve kaldırım kenarında park şeridi.
+  Her kavşak girişinde dur çizgisi ve şerit okları bulunur.
+  Her kavşağın dört köşesinde direk kollu trafik lambası vardır; D–B ve K–G yönleri ters fazda yanar (shader saatiyle, 30 s döngü).
+  Ara sokaklarda park etmiş araçlar bulunur.
+- **Binalar:** Merkez bloklarda **gökdelenler** vardır: 2–4 katlı podyum ve üstünde geri çekilmiş kule, yaklaşık 40–90 m (şu an 3 adet).
+  Yeni **balkonlu konut** stili eklendi. 7 renk paleti var (kumtaşı, gri taş, terrakota, beyaz sıva, koyu/bronz/açık cam).
+  Dükkân tenteleri, balkonlar, çatı su depoları, kulelerde teknik kat ve kırmızı uyarı ışıklı anten direği bulunur.
+- **Çevre:** Kaldırımlarda ızgaralı çukurlarda sokak ağaçları var.
+  **Park:** çim, çakıl yollar, çeşmeli merkez, çalı sınırı, ağaçlar, çiçek ve otlar, banklar ve lambalar.
+  **Meydan:** taş döşeme, çeşme, ağaç halkası ve kenar ağaç sıraları, banklar, babalar ve reklam panosu.
+  **Otopark:** park yeri çizgileri, park etmiş araçlar, lambalar ve kenar ağaçları.
+- **Materyaller:** Poly Haven PBR zemin dokuları (asfalt, beton döşeme, çakıl, çim) kullanıldı.
+  Dokular dünya-uzayı triplanar olarak gerçek ölçekte döşenir; normal, roughness ve AO haritaları vardır.
+  Ortak materyal kütüphanesi `MaterialLibrary`'dir; cam materyali iyileştirildi.
+- **Aydınlatma:** Tam gün/gece döngüsü var (güneş, ay, gökyüzü, ortam ışığı, pozlama, glow). Gece pencerelerin %55'i yanar ve
+  ılık/soğuk tonlar karışır. Lamba ampulleri parlar, reklam panoları arkadan aydınlatılır.
+  `CityLightPool`, kameraya en yakın 36 noktaya gerçek OmniLight taşır; ışıklar mesafeyle söner ve gündüz tamamen kapanır.
+- **Performans:** Tüm sahne verileri, `perf_benchmark` (yazılım renderer, 5 görünüm ortalaması) ile ölçüldü.
+  | Ölçüm | Önce | Sonra |
+  |---|---|---|
+  | Draw call | 4797 | 3071 |
+  | Primitive | 4.58 M | 2.22 M |
+  | Video bellek | 945 MB | 474 MB |
+  | Doku bellek | 868 MB | 382 MB |
+
+  Uygulananlar:
+  - 3B dokular VRAM sıkıştırmalı ve mipmap'li.
+  - Prop'lar MultiMesh'te toplanıyor ve görünürlük mesafesi var.
+  - Binalar blok başına toplanıyor.
+  - Cepheler yerine bina başına tek gölge kutusu var.
+  - Yollar gölge düşürmüyor.
+
 ## Mimari
 
 ```
@@ -71,8 +113,11 @@ data/regions/downtown_core.json   Bölge tarifi: ızgara, yol parçaları, bina 
 data/vehicles/sedan.tres     VehicleSpec (yeni araç = yeni .tres)
 scenes/main/main.tscn        Giriş sahnesi (scripts/main/main.gd)
 scenes/world/regions/        Bölge sahneleri (RegionRoot alt sınıfları)
-scripts/world/               KitLibrary, MeshBatcher, StaticCollisionBuilder, RegionRoot, builders/
-scripts/buildings/           ModularBuildingGenerator, BuildingStyles
+scripts/world/               KitLibrary, MeshBatcher, StaticCollisionBuilder, RegionRoot, RegionBuildContext,
+                             ProcPieces, VegetationLibrary, builders/ (sokak ağı, blok planlayıcı, prop,
+                             park, meydan), roads/ (yol mobilyası, otopark), materials/ (MaterialLibrary)
+scripts/buildings/           ModularBuildingGenerator, BuildingStyles, BuildingPalette, BuildingFactory
+scripts/environment/         EnvironmentController (gün/gece), CityLightingBuilder, CityLightPool
 scripts/player/              PlayerController, CharacterAnimator, CharacterAppearance
 scripts/camera/              ThirdPersonCamera
 scripts/vehicles/            VehicleController, VehicleSpec
@@ -88,7 +133,8 @@ Birim metredir ve Y yukarıdır.
 | Bölge | Durum | Sınırlar (X / Z, m) |
 |---|---|---|
 | downtown_core – Solano Merkez | **Aktif** | −111…111 / −111…111 |
-| commercial_east – Ticaret | Planlı | 111…471 / −111…111 |
+| commercial_east – Doğu Çarşı | **Aktif** | 111…399 / −111…111 |
+| commercial_east_outer – Doğu Çarşı dış | Planlı | 399…471 / −111…111 |
 | residential_north – Konut | Planlı | −399…399 / −543…−111 |
 | industrial_west – Sanayi | Planlı | −543…−111 / −111…111 |
 | beach_south – Sahil | Planlı | −399…399 / 111…471 |
@@ -112,8 +158,14 @@ godot --headless --path . -- --autotest --no-mouse-capture
 godot --path . -- --autotest --no-mouse-capture --shots=/tmp/shots
 # Araç sürüş testi (sürüş yüksekliği, 0-100, fren mesafesi, geri vites):
 godot --headless --path . res://scenes/tests/vehicle_handling_test.tscn
-# Şehir önizleme kameraları:
+# Şehir önizleme kameraları (--only=..., --time=21.5 gece, --east Doğu Çarşı'yı da kur):
 godot --path . res://scenes/tests/city_preview.tscn -- --out=/tmp/city
+# Şehir QA: yol ağı bağlantısı, şeritler boş/kesintisiz, bina çakışması, kaldırımda yürünebilirlik:
+godot --headless --path . res://scenes/tests/city_qa_test.tscn
+# Bölge birleşimi (x=111'de yol yüzeyi kesintisiz):
+godot --headless --path . res://scenes/tests/region_seam_test.tscn
+# Performans ölçümü (draw call, primitive, bellek):
+godot --path . res://scenes/tests/perf_benchmark.tscn -- --label=test --out=/tmp/perf.json
 ```
 
 ## Lisans

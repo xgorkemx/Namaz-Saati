@@ -1,4 +1,4 @@
-# Asset listesi ve lisanslar (Aşama 1)
+# Asset listesi ve lisanslar (Aşama 1 + Aşama 2)
 
 Projedeki her harici dosya aşağıda listelenmiştir. Hepsi **CC0 1.0 (Public Domain)** lisanslıdır:
 ücretsizdir, ticari kullanıma izin verir ve atıf zorunlu değildir (yine de aşağıda atıf yapılmıştır).
@@ -19,6 +19,11 @@ Hepsi indirildikten sonra Godot 4.7'de içe aktarılıp oyunda render edilerek t
 | Shrub 03 / Shrub 04 | https://polyhaven.com/a/shrub_03 , https://polyhaven.com/a/shrub_04 | Rico Cilliers | CC0 1.0 | `assets/props/polyhaven/shrub_0x/` | glTF 1k |
 | Street Lamp 01 | https://polyhaven.com/a/street_lamp_01 | Josh Dean | CC0 1.0 | `assets/props/polyhaven/street_lamp_01/` | glTF 1k |
 | Aerial Grass Rock (ufuk zemini dokusu) | https://polyhaven.com/a/aerial_grass_rock | Rob Tuytel | CC0 1.0 | `assets/textures/polyhaven/aerial_grass_rock/` | 2k JPG (diff / nor_gl / arm) |
+| **Aşama 2:** Stylized Nature MegaKit (Standard) — 14 model: CommonTree_1-5, Bush_Common(+Flowers), Grass_Common_Short/Tall, Flower_3/4_Group, Plant_1, Fern_1, Rock_Medium_1 | https://quaternius.itch.io/stylized-nature-megakit | Quaternius | CC0 1.0 | `assets/vegetation/quaternius_nature/` | glTF 2.0 — ağaç başına ~3-6k üçgen, alfa-kesimli yaprak kartları. Yaprak materyalleri `VegetationLibrary` içinde ayarlanıyor. |
+| **Aşama 2:** Asphalt 02 (otopark zemini) | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 1.0 | `assets/textures/polyhaven/asphalt_02/` | 1k JPG (diff / nor_gl / arm), dünya-uzayı triplanar |
+| **Aşama 2:** Concrete Pavers (meydan / park merkezi) | https://polyhaven.com/a/concrete_pavers | Amal Kumar | CC0 1.0 | `assets/textures/polyhaven/concrete_pavers/` | 1k JPG (diff / nor_gl / arm) |
+| **Aşama 2:** Gravel Floor 02 (park yolları, ağaç çukurları) | https://polyhaven.com/a/gravel_floor_02 | Jenelle van Heerden, Dimitrios Savva | CC0 1.0 | `assets/textures/polyhaven/gravel_floor_02/` | 1k JPG (diff / nor_gl / arm) |
+| **Aşama 2:** Leafy Grass (park çimi) | https://polyhaven.com/a/leafy_grass | Charlotte Baglioni | CC0 1.0 | `assets/textures/polyhaven/leafy_grass/` | 1k JPG (diff / nor_gl / arm) |
 
 Her Poly Haven klasöründe API'den alınmış `license.json` (yazar, lisans, kaynak) bulunur.
 Quaternius paketlerinin (kıyafet paketi dahil) orijinal lisans metinleri bu klasördeki `quaternius_*_LICENSE.txt` dosyalarındadır.
@@ -28,8 +33,19 @@ Quaternius paketlerinin (kıyafet paketi dahil) orijinal lisans metinleri bu kla
   Freesound API anahtarı gerektirdiği için Aşama 1'de ses dosyası indirilmedi.
 - **Sahte iç mekân (interior mapping) shader'ı:** `assets/materials/shaders/fake_interior.gdshader` — orijinal.
 - **Duman partikülleri, gökyüzü, sis:** Godot yerleşik ProceduralSky / GPUParticles3D.
+- **Aşama 2 — koddan üretilen basit modeller** (`scripts/world/proc_pieces.gd`, PBR materyaller `MaterialLibrary`):
+  trafik lambası direkleri ve sinyal kafaları (ışık döngüsü `traffic_signal_lens.gdshader`), dur çizgileri ve otopark çizgileri,
+  ağaç çukuru ızgaraları, çeşme, tente, balkon, çatı su deposu, çatı teknik katı, anten direği, reklam panosu iskeleti.
+  Ücretsiz şehir kitinde trafik lambası / tabela olmadığı ve uygun CC0 oyun modeli bulunamadığı için bunlar ilkel şekillerden
+  (kutu, silindir) kuruldu — basit ama gerçek modeller; "placeholder" değil, ancak AAA detay seviyesinde de değil.
+- **Reklam afişleri:** `CityAdverts` — UI düğümlerinden (gradyan + yazı) SubViewport ile tek seferlik render. Tüm markalar
+  kurgusaldır (Solano Cola, Vista Mobil, Port Solano Bank, Nova Radyo, Koru Otel); gerçek marka kullanılmadı.
 
 ## Denenip kullanılmayanlar
+- **Poly Haven ağaçları (Aşama 2):** jacaranda_tree, island_tree_01/02, tree_small_02, searsia_lucida, quiver_tree_02 indirildi ve
+  incelendi: ağaç başına 1–5 milyon üçgen (film/render asset'i). Şehirde yüzlerce ağaç için kullanılamaz; repoya eklenmedi.
+  Yerine oyun için hazırlanmış Quaternius Stylized Nature MegaKit kullanıldı (daha stilize görünüm — bilinçli bir ödünleşim).
+- **Poly Haven clean_asphalt:** indirildi, kullanılmadığı için repodan çıkarıldı.
 - **Mixamo:** Adobe hesabı ile giriş gerektiriyor; otomatik indirme yapılamadı. Yerine CC0 UAL kullanıldı.
 - **Freesound:** API anahtarı gerekiyor; Aşama 2'de kullanıcı anahtar sağlarsa eklenebilir.
 - **Quaternius Ultimate Modular Men Pack** (CC0, modern kıyafetler: günlük, takım elbise, işçi): https://quaternius.com/packs/ultimatemodularcharacters.html

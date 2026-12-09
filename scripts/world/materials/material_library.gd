@@ -13,7 +13,6 @@ const PH := "res://assets/textures/polyhaven/"
 ## id -> [poly haven set, uv scale (repeats per metre), tint]
 const GROUND := {
 	"asphalt": ["asphalt_02", 0.18, Color(0.82, 0.82, 0.84)],
-	"asphalt_clean": ["clean_asphalt", 0.2, Color(0.9, 0.9, 0.92)],
 	"concrete_plaza": ["concrete_pavers", 0.42, Color(0.95, 0.93, 0.9)],
 	"gravel": ["gravel_floor_02", 0.35, Color(0.92, 0.9, 0.86)],
 	"grass": ["leafy_grass", 0.22, Color(0.86, 0.95, 0.8)],
