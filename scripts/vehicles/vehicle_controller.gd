@@ -169,7 +169,7 @@ func _setup_materials(mi: MeshInstance3D) -> void:
 				mat.roughness = 0.3
 			_:
 				# Car paint: clear-coat look.
-				if mi.name == _model.name and spec.paint.a > 0.0 and s == 0:
+				if not String(mi.name).contains("Wheel") and spec.paint.a > 0.0 and s == 0:
 					mat.albedo_color = spec.paint
 				if s == 0:
 					mat.metallic = 0.45

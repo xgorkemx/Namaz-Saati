@@ -43,3 +43,10 @@ occlusion_culling/use_occlusion_culling=true
 mesh_lod/lod_change/threshold_pixels=1.5
 textures/default_filters/anisotropic_filtering_level=3
 environment/defaults/default_clear_color=Color(0.55, 0.68, 0.82, 1)
+
+[shader_globals]
+
+city_night={
+"type": "float",
+"value": 0.0
+}

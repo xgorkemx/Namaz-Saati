@@ -20,6 +20,9 @@ class Cell:
 	var rect := Rect2() # XZ plane: position = (x0, z0)
 	var street_sides: Array[int] = []
 	var is_core := false
+	## Land use: "buildings" (default) or a special zone such as "park",
+	## "plaza", "parking" — special zones get no building lots.
+	var zone := "buildings"
 
 
 class Lot:
@@ -62,8 +65,10 @@ func plan(data: Dictionary, rng: RandomNumberGenerator) -> void:
 			for c: Array in core:
 				if c[0] == ix and c[1] == iz:
 					cell.is_core = true
+			cell.zone = String(data.get("zoning", {}).get("%d,%d" % [ix, iz], "buildings"))
 			cells.append(cell)
-			_split_cell(cell, blocks, rng)
+			if cell.zone == "buildings":
+				_split_cell(cell, blocks, rng)
 
 
 func _split_cell(cell: Cell, blocks: Dictionary, rng: RandomNumberGenerator) -> void:

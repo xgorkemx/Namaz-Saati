@@ -131,6 +131,15 @@ static func _fix_materials(mesh: Mesh, is_city_kit: bool) -> void:
 			mat.roughness = 0.92
 		elif n == "MI_StreetDecals":
 			mat.roughness = 0.8
+	# Phase 2: the material system may replace / upgrade any surface.
+	if mesh is ArrayMesh:
+		for s in mesh.get_surface_count():
+			var current := mesh.surface_get_material(s)
+			if current == null:
+				continue
+			var replacement := MaterialLibrary.remap(current, is_city_kit)
+			if replacement != current:
+				(mesh as ArrayMesh).surface_set_material(s, replacement)
 
 
 static func interior_material() -> ShaderMaterial:

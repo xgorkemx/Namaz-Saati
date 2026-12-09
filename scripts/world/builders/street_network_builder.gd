@@ -99,9 +99,13 @@ func build(data: Dictionary, connections: Array, batcher: MeshBatcher, collision
 		var run := _add_run(start, dir, start.distance_to(end), batcher, collision)
 		run.is_arm = true
 		run.connection_id = c["id"]
-		built_connections.append({"id": c["id"], "position": end, "direction": dir})
-		_add_road_closure(end - dir * 0.9, dir, collision, batcher)
-		_add_preview_road(end, dir, batcher)
+		var open: bool = c.get("open", false)
+		built_connections.append({"id": c["id"], "position": end, "direction": dir, "open": open})
+		# Connections whose neighbour region is enabled stay open; the
+		# neighbour continues the road from the same point.
+		if not open:
+			_add_road_closure(end - dir * 0.9, dir, collision, batcher)
+			_add_preview_road(end, dir, batcher)
 
 
 func _add_run(start: Vector3, axis: Vector3, length: float, batcher: MeshBatcher, collision: StaticCollisionBuilder) -> StreetRun:
