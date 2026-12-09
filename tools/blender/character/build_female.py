@@ -714,7 +714,15 @@ def build_jeans(body, src, M):
             return ("z", Z_JEANS_HEM)
         return None
 
-    jeans, loops = garment("Jeans", body, src, in_jeans, 0.0055, M["Denim"], snap=snap)
+    def ease(co):
+        """Fitted at the waist, a little room at the thigh and a straight,
+        looser leg from the knee down."""
+        thigh = smoothstep(0.98, 0.80, co.z)
+        lower = smoothstep(0.62, 0.28, co.z)
+        return 0.0055 + 0.0085 * thigh + 0.016 * lower
+
+    jeans, loops = garment("Jeans", body, src, in_jeans, 0.0055, M["Denim"], snap=snap, smooth=9,
+                           offset_fn=ease)
     cl.box_uv(jeans, 4.0)
     bvh = make_bvh(jeans)
     parts = [jeans]

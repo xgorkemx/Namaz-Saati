@@ -36,6 +36,10 @@
 - Cep, fermuar ve arka bel dikişleri kumaşla aynı tonda (koyu indigo) yapıldı. Artık çizgi olarak değil,
   yalnızca hafif kabartma olarak görünüyorlar.
 
+- "Pantolonu biraz bollaştır": kot belde oturuyor; kalçadan aşağı gevşiyor ve dizden aşağı düz paçaya açılıyor.
+  - Kumaş payı: bel 5.5 mm, uyluk 14 mm, baldır ve paça 30 mm'ye kadar.
+  - Kumaş 9 tur yumuşatıldı, kas hatları artık görünmüyor.
+
 ## Bilinen sınırlamalar
 - Saç, tutam tabanlı ve stilize bir model; gerçek tel tel saç değil.
 - Sol kulak memesinin altında küçük, saç renginde bir parça görünüyor. Kaynağı henüz bulunamadı.
