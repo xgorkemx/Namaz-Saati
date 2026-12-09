@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shotgun_pump"
+display_name = "Bekçi-12 Pompalı"
+category = 3
+slot_order = 0
+model_path = "res://assets/weapons/quaternius_guns/Shotgun_1.fbx"
+model_length = 1.0
+description = "12 kalibre pompalı tüfek. Yakın mesafede yıkıcı; her atıştan sonra pompa çekilir, fişekler tek tek doldurulur."
+grip_offset = Vector3(0.0, 0.03, 0.03)
+action_box = AABB(-0.025, -0.021, -0.53, 0.05, 0.055, 0.204)
+action_kind = "pump"
+action_travel = Vector3(0.0, 0.0, 0.09)
+muzzle_point = Vector3(0.0, 0.049, -0.73)
+eject_point = Vector3(0.025, 0.035, -0.16)
+sight_height = 0.075
+support_point = Vector3(0.0, 0.0, -0.43)
+stock_point = Vector3(0.0, -0.02, 0.27)
+holster = "back"
+damage = 14.0
+pellets = 8
+pellet_spread = 3.6
+headshot_multiplier = 1.6
+range_effective = 12.0
+range_max = 45.0
+falloff_min = 0.15
+impulse = 3.0
+fire_mode = 3
+rpm = 70.0
+magazine_size = 7
+max_reserve = 56
+start_reserve = 35
+reload_per_round = true
+round_load_time = 0.5
+reload_time = 0.5
+empty_reload_time = 0.5
+draw_time = 0.6
+holster_time = 0.55
+aim_time = 0.25
+move_speed_multiplier = 0.95
+spread_hip = 1.6
+spread_aim = 0.4
+spread_moving = 0.8
+spread_per_shot = 0.0
+spread_max = 1.6
+spread_recovery = 6.0
+recoil_vertical = 4.5
+recoil_horizontal = 1.2
+recoil_growth = 0.0
+recoil_recovery = 5.0
+kick_back = 0.06
+kick_up_deg = 10.0
+recoil_rating = 8
+aim_fov = 58.0
+precision_rating = 3
+shot_sound = "shot_shotgun_pump"
+distant_sound = "dist_shotgun"
+mech_sound_set = "shotgun"
+muzzle_flash_scale = 1.6
+tracer_chance = 0.0
+casing = "shell"

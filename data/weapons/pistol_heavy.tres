@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pistol_heavy"
+display_name = "Kartal .50 Ağır Tabanca"
+category = 0
+slot_order = 1
+model_path = "res://assets/weapons/quaternius_guns/Pistol_3.fbx"
+model_length = 0.23
+description = "Büyük kalibreli ağır tabanca. Tek atışta yüksek hasar, sert geri tepme, küçük şarjör."
+magazine_proc = AABB(-0.01, -0.044, -0.0115, 0.02, 0.08, 0.028)
+magazine_proc_tilt_deg = -20.0
+action_box = AABB(-0.022, 0.0475, -0.195, 0.044, 0.065, 0.24)
+action_kind = "slide"
+action_travel = Vector3(0.0, 0.0, 0.035)
+muzzle_point = Vector3(0.0, 0.087, -0.19)
+eject_point = Vector3(0.018, 0.09, -0.05)
+sight_height = 0.105
+support_point = Vector3(-0.04, -0.012, 0.005)
+holster = "thigh"
+damage = 48.0
+headshot_multiplier = 2.5
+range_effective = 35.0
+range_max = 100.0
+falloff_min = 0.45
+impulse = 5.0
+penetration = 1
+fire_mode = 0
+rpm = 220.0
+magazine_size = 7
+max_reserve = 70
+start_reserve = 42
+reload_time = 1.6
+empty_reload_time = 1.95
+draw_time = 0.48
+holster_time = 0.42
+aim_time = 0.2
+spread_hip = 2.6
+spread_aim = 0.3
+spread_moving = 1.2
+spread_per_shot = 1.4
+spread_max = 5.5
+spread_recovery = 6.0
+recoil_vertical = 3.2
+recoil_horizontal = 0.9
+recoil_growth = 0.06
+recoil_recovery = 5.0
+kick_back = 0.05
+kick_up_deg = 16.0
+recoil_rating = 7
+aim_fov = 52.0
+precision_rating = 7
+shot_sound = "shot_pistol_heavy"
+distant_sound = "dist_pistol"
+mech_sound_set = "pistol"
+muzzle_flash_scale = 1.1
+tracer_chance = 0.25
+casing = "pistol"

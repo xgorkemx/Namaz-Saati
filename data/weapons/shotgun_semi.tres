@@ -1,0 +1,63 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shotgun_semi"
+display_name = "Doğan Yarı Otomatik Av Tüfeği"
+category = 3
+slot_order = 1
+model_path = "res://assets/weapons/quaternius_guns/Shotgun_4.fbx"
+model_length = 1.1
+description = "Ahşap kundaklı yarı otomatik av tüfeği. Pompalıdan hızlı atış, biraz daha az saçma hasarı."
+grip_offset = Vector3(0.0, 0.045, 0.0)
+action_kind = "handle"
+muzzle_point = Vector3(0.0, 0.034, -0.795)
+eject_point = Vector3(0.022, 0.03, -0.14)
+sight_height = 0.058
+support_point = Vector3(0.0, -0.005, -0.34)
+stock_point = Vector3(0.0, -0.03, 0.3)
+holster = "back"
+damage = 12.0
+pellets = 8
+pellet_spread = 3.0
+headshot_multiplier = 1.6
+range_effective = 15.0
+range_max = 55.0
+falloff_min = 0.2
+impulse = 2.6
+fire_mode = 0
+rpm = 240.0
+magazine_size = 5
+max_reserve = 50
+start_reserve = 30
+reload_per_round = true
+round_load_time = 0.45
+reload_time = 0.45
+empty_reload_time = 1.1
+draw_time = 0.62
+holster_time = 0.55
+aim_time = 0.25
+move_speed_multiplier = 0.95
+spread_hip = 1.5
+spread_aim = 0.4
+spread_moving = 0.8
+spread_per_shot = 0.3
+spread_max = 2.4
+spread_recovery = 6.0
+recoil_vertical = 3.6
+recoil_horizontal = 1.0
+recoil_growth = 0.15
+recoil_recovery = 5.0
+kick_back = 0.05
+kick_up_deg = 8.0
+recoil_rating = 7
+aim_fov = 56.0
+precision_rating = 4
+shot_sound = "shot_shotgun_semi"
+distant_sound = "dist_shotgun"
+mech_sound_set = "shotgun"
+muzzle_flash_scale = 1.5
+tracer_chance = 0.0
+casing = "shell"

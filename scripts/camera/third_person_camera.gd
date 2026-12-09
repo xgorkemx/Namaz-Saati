@@ -8,6 +8,9 @@ extends Node3D
 ## * Spring-arm collision against WORLD so walls never block the view.
 ## * Wheel zoom, look-back (V), speed-based FOV.
 ## * In vehicles the camera re-centres behind the car after a short idle.
+## * Weapon aim (set by CombatController): close over-the-shoulder framing,
+##   aim FOV, shoulder swap, recoil kick with natural recovery and a scope
+##   mode that moves the camera to the character's eye.
 
 @export var target: Node3D
 @export var foot_distance := 3.4
@@ -22,6 +25,11 @@ extends Node3D
 @export var sprint_fov_boost := 8.0
 @export var vehicle_fov_boost := 14.0
 @export var auto_center_delay := 1.4
+@export_group("Aim")
+@export var aim_distance := 1.35
+@export var aim_height := 1.6
+@export var aim_shoulder := 0.62
+@export var crouch_drop := 0.45
 
 @onready var pitch_pivot: Node3D = $Pitch
 @onready var spring: SpringArm3D = $Pitch/SpringArm3D
@@ -36,6 +44,28 @@ var _distance := 3.4
 var _height := 1.55
 var _shoulder := 0.45
 var _prev_target_pos := Vector3.ZERO
+
+## 0..1, driven by the combat controller.
+var aim_weight := 0.0
+var aim_fov := 55.0
+## Scope: camera at `scope_eye` with `scope_fov`, character hidden.
+var scoped := false
+var scope_fov := 14.0
+var scope_eye := Vector3.ZERO
+## Mouse sensitivity multiplier (weapon aim sensitivity).
+var sensitivity_scale := 1.0
+## +1 right shoulder, -1 left shoulder.
+var shoulder_side := 1.0
+var crouching := false
+var _side := 1.0
+var _crouch := 0.0
+var _scope_w := 0.0
+## Recoil the camera still has to recover (degrees, + = kicked up / right).
+var _recoil_pitch := 0.0
+var _recoil_yaw := 0.0
+var _recoil_hold := 0.0
+var _recoil_rate := 6.0
+var _shake := 0.0
 
 
 func _ready() -> void:
@@ -74,9 +104,13 @@ func get_yaw() -> float:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var s := GameSettings.mouse_sensitivity
+		var s := GameSettings.mouse_sensitivity * _aim_sensitivity()
 		yaw -= event.relative.x * s
-		pitch = clampf(pitch - rad_to_deg(event.relative.y * s), min_pitch, max_pitch)
+		var dp := -rad_to_deg(event.relative.y * s)
+		pitch = clampf(pitch + dp, min_pitch, max_pitch)
+		# Pulling down against the climb counts as recovered recoil.
+		if dp < 0.0 and _recoil_pitch > 0.0:
+			_recoil_pitch = maxf(_recoil_pitch + dp, 0.0)
 		_idle_t = 0.0
 	elif event.is_action_pressed("camera_zoom_in"):
 		zoom = clampf(zoom - 0.1, 0.6, 1.8)
@@ -89,8 +123,9 @@ func _process(delta: float) -> void:
 		return
 	var stick := Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
 	if stick.length() > 0.05:
-		yaw -= stick.x * 3.0 * delta
-		pitch = clampf(pitch - stick.y * 120.0 * delta, min_pitch, max_pitch)
+		var ss := _aim_sensitivity()
+		yaw -= stick.x * 3.0 * delta * ss
+		pitch = clampf(pitch - stick.y * 120.0 * delta * ss, min_pitch, max_pitch)
 		_idle_t = 0.0
 	else:
 		_idle_t += delta
@@ -103,24 +138,92 @@ func _process(delta: float) -> void:
 	if vehicle_mode:
 		_auto_center(delta, speed)
 
+	_recover_recoil(delta)
+	var aim := 0.0 if vehicle_mode else aim_weight
+	_side = lerpf(_side, shoulder_side, 1.0 - exp(-10.0 * delta))
+	_crouch = lerpf(_crouch, 1.0 if crouching and not vehicle_mode else 0.0, 1.0 - exp(-8.0 * delta))
+	_scope_w = lerpf(_scope_w, 1.0 if scoped and not vehicle_mode else 0.0, 1.0 - exp(-18.0 * delta))
 	var k := 1.0 - exp(-6.0 * delta)
-	_distance = lerpf(_distance, (vehicle_distance if vehicle_mode else foot_distance) * zoom, k)
-	_height = lerpf(_height, vehicle_height if vehicle_mode else foot_height, k)
-	_shoulder = lerpf(_shoulder, 0.0 if vehicle_mode else foot_shoulder, k)
+	var ka := 1.0 - exp(-14.0 * delta)
+	var foot_d := lerpf(foot_distance * zoom, aim_distance, aim)
+	var foot_h := lerpf(foot_height, aim_height, aim) - crouch_drop * _crouch
+	var foot_s := lerpf(foot_shoulder, aim_shoulder, aim) * _side
+	_distance = lerpf(_distance, vehicle_distance * zoom if vehicle_mode else foot_d, ka if aim > 0.01 else k)
+	_height = lerpf(_height, vehicle_height if vehicle_mode else foot_h, ka if aim > 0.01 else k)
+	_shoulder = lerpf(_shoulder, 0.0 if vehicle_mode else foot_s, ka if aim > 0.01 else k)
 
 	global_position = global_position.lerp(_focus_point(), 1.0 - exp(-follow_sharpness * delta))
 	var look_back := Input.is_action_pressed("camera_look_back")
 	rotation = Vector3(0, yaw + (PI if look_back else 0.0), 0)
 	pitch_pivot.rotation = Vector3(deg_to_rad(pitch), 0, 0)
-	spring.spring_length = _distance
-	spring.position = Vector3(_shoulder, 0, 0)
+	spring.spring_length = _distance * (1.0 - _scope_w)
+	spring.position = Vector3(_shoulder * (1.0 - _scope_w), 0, 0)
+	if _scope_w > 0.01:
+		# Scope: slide the rig pivot to the eye so the view is from the optic.
+		global_position = global_position.lerp(scope_eye, _scope_w)
+	if _shake > 0.0:
+		_shake = maxf(_shake - delta * 3.0, 0.0)
+		camera.h_offset = randf_range(-1, 1) * _shake * 0.02
+		camera.v_offset = randf_range(-1, 1) * _shake * 0.02
+	else:
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
 
 	var fov_target := base_fov
 	if vehicle_mode:
 		fov_target += vehicle_fov_boost * clampf((speed - 8.0) / 30.0, 0.0, 1.0)
 	elif speed > 5.5:
 		fov_target += sprint_fov_boost * clampf((speed - 5.5) / 1.5, 0.0, 1.0)
-	camera.fov = lerpf(camera.fov, fov_target, 1.0 - exp(-3.0 * delta))
+	if not vehicle_mode:
+		fov_target = lerpf(fov_target, aim_fov, aim_weight)
+		fov_target = lerpf(fov_target, scope_fov, _scope_w)
+	var fov_k := 12.0 if (aim_weight > 0.01 or _scope_w > 0.01) else 3.0
+	camera.fov = lerpf(camera.fov, fov_target, 1.0 - exp(-fov_k * delta))
+
+
+func _aim_sensitivity() -> float:
+	if vehicle_mode:
+		return 1.0
+	# Slower when zoomed so the crosshair moves the same on screen.
+	var zoom_scale := lerpf(1.0, camera.fov / base_fov, maxf(aim_weight, _scope_w))
+	return lerpf(1.0, sensitivity_scale, aim_weight) * zoom_scale
+
+
+## Weapon recoil: the view climbs immediately, then recovers on its own
+## after a short hold (unless the player already pulled down).
+func add_recoil(pitch_deg: float, yaw_deg: float, recovery_rate: float, shake := 0.0) -> void:
+	pitch = clampf(pitch + pitch_deg, min_pitch, max_pitch)
+	yaw -= deg_to_rad(yaw_deg)
+	_recoil_pitch += pitch_deg
+	_recoil_yaw += yaw_deg
+	_recoil_hold = 0.09
+	_recoil_rate = recovery_rate
+	_shake = maxf(_shake, shake)
+
+
+func _recover_recoil(delta: float) -> void:
+	if _recoil_hold > 0.0:
+		_recoil_hold -= delta
+		return
+	if _recoil_pitch > 0.0:
+		var r := minf(_recoil_pitch, (_recoil_rate + _recoil_pitch * 3.0) * delta)
+		_recoil_pitch -= r
+		pitch = clampf(pitch - r, min_pitch, max_pitch)
+	if absf(_recoil_yaw) > 0.0:
+		var ry := minf(absf(_recoil_yaw), (_recoil_rate * 0.6 + absf(_recoil_yaw) * 3.0) * delta) * signf(_recoil_yaw)
+		_recoil_yaw -= ry
+		yaw += deg_to_rad(ry)
+
+
+## Centre-screen ray in world space: [origin, direction].
+func aim_ray() -> Array:
+	var vp := camera.get_viewport()
+	var c := vp.get_visible_rect().size * 0.5
+	return [camera.project_ray_origin(c), camera.project_ray_normal(c)]
+
+
+func swap_shoulder() -> void:
+	shoulder_side = -shoulder_side
 
 
 func _focus_point() -> Vector3:

@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pistol_silenced"
+display_name = "Gölge-9 Susturuculu"
+category = 0
+slot_order = 2
+model_path = "res://assets/weapons/quaternius_guns/Pistol_5.fbx"
+model_length = 0.19
+description = "Susturuculu kompakt tabanca. Düşük ses ve neredeyse görünmez namlu alevi; menzili kısa."
+magazine_proc = AABB(-0.0085, -0.047, -0.008, 0.017, 0.075, 0.024)
+magazine_proc_tilt_deg = -18.0
+action_box = AABB(-0.016, 0.0415, -0.16, 0.032, 0.04, 0.2)
+action_kind = "slide"
+action_travel = Vector3(0.0, 0.0, 0.028)
+attachment_path = "res://assets/weapons/quaternius_guns/accessories/Silencer_Short.fbx"
+attachment_length = 0.15
+attachment_offset = Vector3(0.0, 0.058, -0.15)
+muzzle_point = Vector3(0.0, 0.058, -0.3)
+eject_point = Vector3(0.015, 0.062, -0.04)
+sight_height = 0.074
+support_point = Vector3(-0.034, -0.012, 0.005)
+holster = "thigh"
+damage = 26.0
+headshot_multiplier = 2.5
+range_effective = 25.0
+range_max = 70.0
+falloff_min = 0.4
+impulse = 2.0
+fire_mode = 0
+rpm = 360.0
+magazine_size = 12
+max_reserve = 120
+start_reserve = 72
+reload_time = 1.5
+empty_reload_time = 1.8
+draw_time = 0.42
+holster_time = 0.38
+aim_time = 0.17
+spread_hip = 2.0
+spread_aim = 0.3
+spread_moving = 1.0
+spread_per_shot = 0.5
+spread_max = 4.0
+spread_recovery = 9.0
+recoil_vertical = 1.0
+recoil_horizontal = 0.3
+recoil_growth = 0.04
+recoil_recovery = 7.0
+kick_back = 0.03
+kick_up_deg = 7.0
+recoil_rating = 2
+aim_fov = 55.0
+precision_rating = 7
+shot_sound = "shot_pistol_silenced"
+distant_sound = ""
+mech_sound_set = "pistol"
+suppressed = true
+muzzle_flash_scale = 0.15
+tracer_chance = 0.0
+casing = "pistol"

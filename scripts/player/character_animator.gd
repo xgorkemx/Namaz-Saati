@@ -7,7 +7,10 @@ extends Node
 ##                ├─ Crouch     (BlendSpace1D: crouch idle/move)
 ##                ├─ Fall       (jump loop) ── Land
 ##                ├─ SitEnter ─ Drive ─ SitExit   (vehicle seat)
-##   OneShot "attack" (upper-body filtered punches) on top.
+##                └─ Death      (Death01, entered from any state; left only
+##                               through revive())
+##   OneShot "attack" (upper-body filtered punches) on top,
+##   OneShot "hit" (upper-body filtered Hit_Chest / Hit_Head) above that.
 ##
 ## Gameplay code only sets high-level state through the public API, so other
 ## characters (NPCs in Phase 3) can reuse this component unchanged.
@@ -30,6 +33,7 @@ var tree: AnimationTree
 var _playback: AnimationNodeStateMachinePlayback
 var _state := "Locomotion"
 var _punch_index := 0
+var _dead := false
 
 
 func _ready() -> void:
@@ -93,6 +97,13 @@ func _build_tree(model: Node) -> AnimationNodeBlendTree:
 				var t := AnimationNodeStateMachineTransition.new()
 				t.xfade_time = XFADE
 				sm.add_transition(a, b, t)
+
+	# Death: full body, reachable from every state, no way back except revive().
+	sm.add_node("Death", _anim("Death01"), Vector2(200, 450))
+	for a: String in states:
+		var td := AnimationNodeStateMachineTransition.new()
+		td.xfade_time = 0.12
+		sm.add_transition(a, "Death", td)
 	root.add_node("sm", sm, Vector2(0, 0))
 
 	# Punches: alternating jab / cross on the upper body.
@@ -111,17 +122,42 @@ func _build_tree(model: Node) -> AnimationNodeBlendTree:
 	shot.fadeout_time = 0.2
 	shot.filter_enabled = true
 	var skeleton := model.find_child("Skeleton3D", true, false) as Skeleton3D
-	if skeleton:
-		var rel := String(model.get_path_to(skeleton))
-		var upper := skeleton.find_bone(UPPER_BODY_ROOT)
-		for i in skeleton.get_bone_count():
-			if _is_descendant(skeleton, i, upper):
-				shot.set_filter_path(NodePath("%s:%s" % [rel, skeleton.get_bone_name(i)]), true)
+	_filter_upper_body(shot, model, skeleton)
 	root.add_node("attack", shot, Vector2(250, 0))
 	root.connect_node("attack", 0, "sm")
 	root.connect_node("attack", 1, "punch_select")
-	root.connect_node("output", 0, "attack")
+
+	# Hit reactions: chest / head flinch on the upper body so legs keep moving.
+	var hits := AnimationNodeTransition.new()
+	hits.add_input("chest")
+	hits.add_input("head")
+	hits.xfade_time = 0.0
+	root.add_node("hit_select", hits, Vector2(250, 200))
+	root.add_node("hit_chest", _anim("Hit_Chest"), Vector2(50, 350))
+	root.add_node("hit_head", _anim("Hit_Head"), Vector2(50, 450))
+	root.connect_node("hit_select", 0, "hit_chest")
+	root.connect_node("hit_select", 1, "hit_head")
+	var hit_shot := AnimationNodeOneShot.new()
+	hit_shot.fadein_time = 0.04
+	hit_shot.fadeout_time = 0.15
+	hit_shot.filter_enabled = true
+	_filter_upper_body(hit_shot, model, skeleton)
+	root.add_node("hit", hit_shot, Vector2(450, 0))
+	root.connect_node("hit", 0, "attack")
+	root.connect_node("hit", 1, "hit_select")
+	root.connect_node("output", 0, "hit")
 	return root
+
+
+## Enables only `UPPER_BODY_ROOT` and its descendants in `node`'s filter.
+func _filter_upper_body(node: AnimationNode, model: Node, skeleton: Skeleton3D) -> void:
+	if skeleton == null:
+		return
+	var rel := String(model.get_path_to(skeleton))
+	var upper := skeleton.find_bone(UPPER_BODY_ROOT)
+	for i in skeleton.get_bone_count():
+		if _is_descendant(skeleton, i, upper):
+			node.set_filter_path(NodePath("%s:%s" % [rel, skeleton.get_bone_name(i)]), true)
 
 
 static func _is_descendant(skel: Skeleton3D, bone: int, ancestor: int) -> bool:
@@ -164,6 +200,8 @@ func land() -> void:
 
 
 func punch() -> void:
+	if _dead:
+		return
 	tree.set("parameters/punch_select/transition_request", "jab" if _punch_index % 2 == 0 else "cross")
 	_punch_index += 1
 	tree.set("parameters/attack/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
@@ -194,6 +232,40 @@ func clip_length(clip: String) -> float:
 	return a.length if a else 0.0
 
 
+## Upper-body flinch (Hit_Head when `headshot`, else Hit_Chest). Ignored when dead.
+func hit_react(headshot: bool) -> void:
+	if _dead:
+		return
+	tree.set("parameters/hit_select/transition_request", "head" if headshot else "chest")
+	tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+## Plays Death01 on the full body and stays there until revive().
+func die() -> void:
+	if _dead:
+		return
+	tree.set("parameters/attack/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_state = "Death"
+	_dead = true
+	_playback.travel("Death")
+
+
+func is_dead() -> bool:
+	return _dead
+
+
+## Leaves the death pose: jumps straight back to locomotion (no blend).
+func revive() -> void:
+	if not _dead:
+		return
+	_dead = false
+	_state = "Locomotion"
+	_playback.start("Locomotion", true)
+
+
 func _travel(state: String) -> void:
+	if _dead:
+		return
 	_state = state
 	_playback.travel(state)

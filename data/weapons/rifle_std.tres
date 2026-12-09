@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rifle_std"
+display_name = "Karakurt-47 Saldırı Tüfeği"
+category = 2
+slot_order = 0
+model_path = "res://assets/weapons/quaternius_guns/AssaultRifle_5.fbx"
+model_length = 0.88
+description = "Klasik 7,62 mm saldırı tüfeği. Yüksek hasar, belirgin geri tepme, dayanıklı mekanizma."
+grip_offset = Vector3(0.0, 0.01, 0.0)
+magazine_box = AABB(-0.013, -0.12, -0.265, 0.026, 0.193, 0.15)
+action_kind = "handle"
+muzzle_point = Vector3(0.0, 0.097, -0.622)
+eject_point = Vector3(0.02, 0.115, -0.12)
+sight_height = 0.14
+support_point = Vector3(0.0, 0.07, -0.33)
+stock_point = Vector3(0.0, 0.05, 0.255)
+holster = "back"
+damage = 32.0
+headshot_multiplier = 2.0
+range_effective = 60.0
+range_max = 250.0
+falloff_min = 0.5
+impulse = 4.0
+penetration = 1
+fire_mode = 1
+rpm = 600.0
+magazine_size = 30
+max_reserve = 210
+start_reserve = 120
+reload_time = 2.2
+empty_reload_time = 2.7
+draw_time = 0.6
+holster_time = 0.55
+aim_time = 0.24
+move_speed_multiplier = 0.95
+spread_hip = 2.8
+spread_aim = 0.35
+spread_moving = 1.5
+spread_per_shot = 0.35
+spread_max = 5.5
+spread_recovery = 7.0
+recoil_vertical = 1.05
+recoil_horizontal = 0.55
+recoil_growth = 0.07
+recoil_recovery = 6.0
+kick_back = 0.03
+kick_up_deg = 3.5
+recoil_rating = 6
+aim_fov = 50.0
+precision_rating = 6
+shot_sound = "shot_rifle_std"
+distant_sound = "dist_rifle"
+mech_sound_set = "rifle"
+muzzle_flash_scale = 1.2
+tracer_chance = 0.35
+casing = "rifle"

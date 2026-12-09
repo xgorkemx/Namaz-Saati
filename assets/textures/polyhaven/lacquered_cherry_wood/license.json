@@ -1,0 +1,15 @@
+{
+ "id": "lacquered_cherry_wood",
+ "name": "Lacquered Cherry Wood",
+ "authors": {
+  "Jenelle van Heerden": "Scanning",
+  "Rico Cilliers": "Processing"
+ },
+ "license": "CC0 1.0 (https://polyhaven.com/license)",
+ "source": "https://polyhaven.com/a/lacquered_cherry_wood",
+ "files": [
+  "lacquered_cherry_wood_diff_1k.jpg",
+  "lacquered_cherry_wood_nor_gl_1k.jpg",
+  "lacquered_cherry_wood_arm_1k.jpg"
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "id": "blue_metal_plate",
+ "name": "Blue Metal Plate",
+ "authors": {
+  "Rob Tuytel": "All"
+ },
+ "license": "CC0 1.0 (https://polyhaven.com/license)",
+ "source": "https://polyhaven.com/a/blue_metal_plate",
+ "files": [
+  "blue_metal_plate_diff_1k.jpg",
+  "blue_metal_plate_nor_gl_1k.jpg",
+  "blue_metal_plate_arm_1k.jpg"
+ ]
+}

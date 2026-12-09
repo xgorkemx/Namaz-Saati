@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rifle_carbine"
+display_name = "Liman M4K Karabina"
+category = 2
+slot_order = 2
+model_path = "res://assets/weapons/quaternius_guns/AssaultRifle2_4.fbx"
+model_length = 0.72
+description = "Kısa namlulu modern karabina. Hızlı nişan ve hareket; orta menzil."
+grip_offset = Vector3(0.0, 0.0, -0.01)
+magazine_box = AABB(-0.016, -0.127, -0.28, 0.032, 0.203, 0.127)
+action_box = AABB(-0.02, 0.135, 0.027, 0.04, 0.038, 0.054)
+action_kind = "handle"
+action_travel = Vector3(0.0, 0.0, 0.06)
+muzzle_point = Vector3(0.0, 0.158, -0.465)
+eject_point = Vector3(0.03, 0.15, -0.08)
+sight_height = 0.21
+support_point = Vector3(0.0, 0.13, -0.37)
+stock_point = Vector3(0.0, 0.13, 0.25)
+holster = "back"
+damage = 27.0
+headshot_multiplier = 2.0
+range_effective = 50.0
+range_max = 220.0
+falloff_min = 0.5
+impulse = 3.2
+penetration = 1
+fire_mode = 1
+rpm = 780.0
+magazine_size = 30
+max_reserve = 240
+start_reserve = 150
+reload_time = 1.9
+empty_reload_time = 2.3
+draw_time = 0.52
+holster_time = 0.48
+aim_time = 0.2
+spread_hip = 2.3
+spread_aim = 0.4
+spread_moving = 1.2
+spread_per_shot = 0.32
+spread_max = 5.2
+spread_recovery = 8.0
+recoil_vertical = 0.85
+recoil_horizontal = 0.45
+recoil_growth = 0.06
+recoil_recovery = 7.0
+kick_back = 0.025
+kick_up_deg = 3.0
+recoil_rating = 5
+aim_fov = 52.0
+precision_rating = 7
+shot_sound = "shot_rifle_carbine"
+distant_sound = "dist_rifle"
+mech_sound_set = "rifle"
+muzzle_flash_scale = 1.0
+tracer_chance = 0.35
+casing = "rifle"

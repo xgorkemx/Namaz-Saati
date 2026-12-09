@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"smg_light"
+display_name = "Vespa MK Hafif Makineli"
+category = 1
+slot_order = 0
+model_path = "res://assets/weapons/quaternius_guns/SubmachineGun_2.fbx"
+model_length = 0.62
+description = "Katlanır dipçikli hafif makineli tabanca. Yüksek ateş hızı, kontrol edilebilir geri tepme."
+magazine_box = AABB(-0.015, -0.135, -0.157, 0.03, 0.166, 0.054)
+muzzle_point = Vector3(0.0, 0.087, -0.345)
+eject_point = Vector3(0.025, 0.1, -0.08)
+sight_height = 0.15
+support_point = Vector3(0.0, 0.005, -0.23)
+stock_point = Vector3(0.0, 0.06, 0.27)
+holster = "chest"
+damage = 21.0
+headshot_multiplier = 2.0
+range_effective = 25.0
+range_max = 80.0
+falloff_min = 0.4
+impulse = 2.0
+fire_mode = 1
+rpm = 800.0
+magazine_size = 30
+max_reserve = 240
+start_reserve = 150
+reload_time = 1.7
+empty_reload_time = 2.1
+draw_time = 0.5
+holster_time = 0.45
+aim_time = 0.18
+spread_hip = 3.0
+spread_aim = 0.7
+spread_moving = 1.2
+spread_per_shot = 0.35
+spread_max = 6.5
+spread_recovery = 10.0
+recoil_vertical = 0.55
+recoil_horizontal = 0.4
+recoil_growth = 0.05
+recoil_recovery = 9.0
+kick_back = 0.02
+kick_up_deg = 3.0
+recoil_rating = 4
+aim_fov = 55.0
+precision_rating = 5
+shot_sound = "shot_smg_light"
+distant_sound = "dist_pistol"
+mech_sound_set = "rifle"
+muzzle_flash_scale = 0.8
+tracer_chance = 0.3
+casing = "pistol"
