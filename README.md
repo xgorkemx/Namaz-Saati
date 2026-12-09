@@ -138,6 +138,9 @@ Ekran görüntüleri: `documentation/screenshots/phase2/` (gündüz ve gece).
   silah çarkı. Çarkta silahın üzerine gelince istatistik kartı açılır: ad, kategori, hasar, şarjör, toplam
   mühimmat, atış modu, doldurma süresi, atış hızı, geri tepme, nişan hassasiyeti, etkili menzil.
 
+Ekran görüntüleri: `documentation/screenshots/part2/` (tabanca / tüfek nişan ve ateş, isabet izleri, şarjör değiştirme,
+çömelerek nişan, NPC isabeti, pompalı fişek doldurma, dürbün, silah çarkı, tüfekle koşu).
+
 ## Mimari
 
 ```

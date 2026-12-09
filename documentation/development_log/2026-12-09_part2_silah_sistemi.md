@@ -142,6 +142,13 @@ Silah sisteminin kare başı maliyeti ölçüm gürültüsü içinde kalıyor. K
 (geçici ölçümle doğrulandı). Efektler havuzlu olduğu için atış başına düğüm oluşturulmuyor.
 Bu konteynerde GPU yok (lavapipe), bu yüzden GPU kare süresi ölçülemedi.
 
+## Ekran görüntüleri
+`documentation/screenshots/part2/` içindeki 14 kare oyunun kendisinden çekildi (xvfb + yazılımsal render,
+`--weaponshots=DIR`; yalnızca son kareler için `--shots-tail`). Kareler 02–11 tam koşudan, 12–15 `--shots-tail` koşusundan.
+Keskin nişancı hazır ve tüfekle koşu kareleri önden/yandan çekildi; arkadan bakınca silah gövdenin önünde kalıp görünmüyordu.
+GPU olmadığı için render ~1 FPS; bu yüzden ateş kareleri ağır çekimle yakalandı. Namlu alevi çok kısa sürdüğü için
+otomatik ateş karesinde (05) alev değil, kovan görünüyor; tabanca ateş karesinde (03) duman ve kovan var.
+
 ## Bilinen sınırlamalar
 - Animasyonlar elle çizilmiş mocap değil; kod ile yazılmış klip, IK ve prosedürel poz. Hareketler doğru ve kesintisiz,
   ama AAA mocap kadar organik değil.

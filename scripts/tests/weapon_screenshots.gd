@@ -85,89 +85,91 @@ func _run() -> void:
 	cam.pitch = -6.0
 	await _wait(4.0) # let the region banner fade
 
-	# Draw (mid-clip) and pistol aim / fire.
-	c.request_equip(&"pistol_std")
-	await _until(func() -> bool: return c.state == "idle", 3.0)
-	c.input_aim = true
-	await _wait(0.8)
-	await _shot("p2_02_tabanca_nisan")
-	await _fire_capture("p2_03_tabanca_ates")
-	await _wait(0.6)
+	# --shots-tail: only the sniper / wheel / sprint shots (quick re-shoot).
+	if not "--shots-tail" in OS.get_cmdline_user_args():
+		# Draw (mid-clip) and pistol aim / fire.
+		c.request_equip(&"pistol_std")
+		await _until(func() -> bool: return c.state == "idle", 3.0)
+		c.input_aim = true
+		await _wait(0.8)
+		await _shot("p2_02_tabanca_nisan")
+		await _fire_capture("p2_03_tabanca_ates")
+		await _wait(0.6)
 
-	# Rifle: aim + automatic fire at a wall (impacts, tracers, casings).
-	c.input_aim = false
-	await _equip(&"rifle_std")
-	c.input_aim = true
-	await _wait(0.8)
-	await _shot("p2_04_tufek_nisan")
-	var wall := p.global_position + Vector3(9.0, 1.4, 12.0)
-	await _aim_at(wall)
-	await _wait(0.3)
-	c.input_fire = true
-	await _wait(0.35)
-	Engine.time_scale = 0.02
-	for i in 2:
+		# Rifle: aim + automatic fire at a wall (impacts, tracers, casings).
+		c.input_aim = false
+		await _equip(&"rifle_std")
+		c.input_aim = true
+		await _wait(0.8)
+		await _shot("p2_04_tufek_nisan")
+		var wall := p.global_position + Vector3(9.0, 1.4, 12.0)
+		await _aim_at(wall)
+		await _wait(0.3)
+		c.input_fire = true
+		await _wait(0.35)
+		Engine.time_scale = 0.02
+		for i in 2:
+			await get_tree().process_frame
+		await _shot("p2_05_tufek_otomatik_ates")
+		Engine.time_scale = 1.0
+		c.input_fire = false
+		await _wait(0.4)
+		await _shot("p2_06_isabet_izleri")
+
+		# Rifle reload mid-clip (magazine in the support hand).
+		c.input_aim = false
+		cam.yaw = PI
+		cam.pitch = -8.0
+		await _wait(0.5)
+		c.request_reload()
+		await _until(func() -> bool: return c.rig.clip_progress() > 0.3, 3.0)
+		Engine.time_scale = 0.01
 		await get_tree().process_frame
-	await _shot("p2_05_tufek_otomatik_ates")
-	Engine.time_scale = 1.0
-	c.input_fire = false
-	await _wait(0.4)
-	await _shot("p2_06_isabet_izleri")
+		await _shot("p2_07_tufek_sarjor_degistirme")
+		Engine.time_scale = 1.0
+		await _until(func() -> bool: return c.state != "reloading", 4.0)
 
-	# Rifle reload mid-clip (magazine in the support hand).
-	c.input_aim = false
-	cam.yaw = PI
-	cam.pitch = -8.0
-	await _wait(0.5)
-	c.request_reload()
-	await _until(func() -> bool: return c.rig.clip_progress() > 0.3, 3.0)
-	Engine.time_scale = 0.01
-	await get_tree().process_frame
-	await _shot("p2_07_tufek_sarjor_degistirme")
-	Engine.time_scale = 1.0
-	await _until(func() -> bool: return c.state != "reloading", 4.0)
+		# Crouch aim.
+		p._set_crouch(true)
+		c.input_aim = true
+		await _wait(1.0)
+		await _shot("p2_08_comelerek_nisan")
+		p._set_crouch(false)
+		c.input_aim = false
+		await _wait(0.5)
 
-	# Crouch aim.
-	p._set_crouch(true)
-	c.input_aim = true
-	await _wait(1.0)
-	await _shot("p2_08_comelerek_nisan")
-	p._set_crouch(false)
-	c.input_aim = false
-	await _wait(0.5)
+		# NPC hit (blood, hit reaction).
+		var npc := (load(NpcSpawner.NPC_SCENE_PATH) as PackedScene).instantiate() as NpcCharacter
+		npc.appearance_seed = 77
+		var npc_pos := p.global_position + p.model.global_basis.z * 7.0
+		npc.set_home(npc_pos)
+		main.world_root.add_child(npc)
+		npc.global_position = npc_pos
+		npc.set_physics_process.call_deferred(false)
+		await _wait(1.0)
+		c.input_aim = true
+		await _wait(0.6)
+		await _aim_at(npc.hitboxes[0].global_position)
+		await _wait(0.3)
+		await _aim_at(npc.hitboxes[0].global_position)
+		await _fire_capture("p2_09_npc_isabet", 0.05)
+		await _wait(0.8)
 
-	# NPC hit (blood, hit reaction).
-	var npc := (load(NpcSpawner.NPC_SCENE_PATH) as PackedScene).instantiate() as NpcCharacter
-	npc.appearance_seed = 77
-	var npc_pos := p.global_position + p.model.global_basis.z * 7.0
-	npc.set_home(npc_pos)
-	main.world_root.add_child(npc)
-	npc.global_position = npc_pos
-	npc.set_physics_process.call_deferred(false)
-	await _wait(1.0)
-	c.input_aim = true
-	await _wait(0.6)
-	await _aim_at(npc.hitboxes[0].global_position)
-	await _wait(0.3)
-	await _aim_at(npc.hitboxes[0].global_position)
-	await _fire_capture("p2_09_npc_isabet", 0.05)
-	await _wait(0.8)
-
-	# Shotgun shell loading.
-	c.input_aim = false
-	await _equip(&"shotgun_pump")
-	c.input_aim = true
-	await _wait(0.5)
-	await _fire_capture("p2_10_pompali_ates")
-	c.input_aim = false
-	await _until(func() -> bool: return c.state == "idle", 3.0)
-	c.request_reload()
-	await _until(func() -> bool: return c.rig.current_clip() == &"shell_insert" and c.rig.clip_progress() > 0.45, 4.0)
-	Engine.time_scale = 0.01
-	await get_tree().process_frame
-	await _shot("p2_11_pompali_fisek_doldurma")
-	Engine.time_scale = 1.0
-	await _until(func() -> bool: return c.state != "reloading", 6.0)
+		# Shotgun shell loading.
+		c.input_aim = false
+		await _equip(&"shotgun_pump")
+		c.input_aim = true
+		await _wait(0.5)
+		await _fire_capture("p2_10_pompali_ates")
+		c.input_aim = false
+		await _until(func() -> bool: return c.state == "idle", 3.0)
+		c.request_reload()
+		await _until(func() -> bool: return c.rig.current_clip() == &"shell_insert" and c.rig.clip_progress() > 0.45, 4.0)
+		Engine.time_scale = 0.01
+		await get_tree().process_frame
+		await _shot("p2_11_pompali_fisek_doldurma")
+		Engine.time_scale = 1.0
+		await _until(func() -> bool: return c.state != "reloading", 6.0)
 
 	# Sniper scope.
 	await _equip(&"sniper_bolt")
@@ -178,7 +180,12 @@ func _run() -> void:
 	await _shot("p2_12_keskin_nisanci_durbun")
 	c.input_aim = false
 	await _wait(0.5)
+	# Front-right view: from behind the body hides a weapon held at low ready.
+	cam.yaw = -PI / 3.0
+	cam.pitch = -10.0
+	await _wait(0.5)
 	await _shot("p2_13_keskin_nisanci_hazir")
+	cam.yaw = PI
 
 	# Weapon wheel with the stats card.
 	main.combat_hud.weapon_wheel.open()
@@ -190,11 +197,12 @@ func _run() -> void:
 	# Sprint with a long gun.
 	await _equip(&"rifle_carbine")
 	Input.action_press("sprint")
-	Input.action_press("move_forward")
+	# Run sideways across the view so the carried rifle is seen from the side.
+	Input.action_press("move_left")
 	c.use_device_input = true
 	await _wait(1.2)
 	await _shot("p2_15_tufekle_kosu")
 	Input.action_release("sprint")
-	Input.action_release("move_forward")
+	Input.action_release("move_left")
 	print("SHOTS DONE")
 	get_tree().quit(0)
