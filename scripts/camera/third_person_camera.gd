@@ -163,7 +163,8 @@ func _process(delta: float) -> void:
 	var foot_h := lerpf(foot_height, aim_height, aim) - crouch_drop * _crouch
 	var foot_s := lerpf(foot_shoulder, aim_shoulder, aim) * _side
 	var veh_d: float = [vehicle_distance * zoom, vehicle_far_distance * zoom, 0.0][vehicle_view]
-	var veh_h: float = [vehicle_height, vehicle_far_height, hood_offset.y][vehicle_view]
+	var hood_off := _hood_offset()
+	var veh_h: float = [vehicle_height, vehicle_far_height, hood_off.y][vehicle_view]
 	_distance = lerpf(_distance, veh_d if vehicle_mode else foot_d, ka if (aim > 0.01 or hood_on) else k)
 	_height = lerpf(_height, veh_h if vehicle_mode else foot_h, ka if (aim > 0.01 or hood_on) else k)
 	_shoulder = lerpf(_shoulder, 0.0 if vehicle_mode else foot_s, ka if aim > 0.01 else k)
@@ -246,9 +247,19 @@ func swap_shoulder() -> void:
 func _focus_point() -> Vector3:
 	var p := target.global_position + Vector3.UP * _height
 	if _hood_w > 0.001 and vehicle_mode:
-		var hood := target.global_transform * Vector3(hood_offset.x, _height, hood_offset.z)
+		var off := _hood_offset()
+		var hood := target.global_transform * Vector3(off.x, _height, off.z)
 		p = p.lerp(hood, _hood_w)
 	return p
+
+
+## Per-car hood camera (VehicleSpec.hood_camera) or the default offset.
+func _hood_offset() -> Vector3:
+	if target != null and "spec" in target:
+		var sp: Variant = target.get("spec")
+		if sp != null and "hood_camera" in sp and (sp.hood_camera as Vector3) != Vector3.ZERO:
+			return sp.hood_camera
+	return hood_offset
 
 
 ## C in a vehicle: near chase -> far chase -> hood view -> near chase.

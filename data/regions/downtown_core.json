@@ -120,6 +120,33 @@
 				22.0
 			],
 			"yaw_degrees": 0.0
+		},
+		{
+			"vehicle": "res://data/vehicles/aurora_gt.tres",
+			"position": [
+				4.5,
+				0.0,
+				15.5
+			],
+			"yaw_degrees": 180.0
+		},
+		{
+			"vehicle": "res://data/vehicles/terra_ev.tres",
+			"position": [
+				4.5,
+				0.0,
+				23.0
+			],
+			"yaw_degrees": 180.0
+		},
+		{
+			"vehicle": "res://data/vehicles/vento_r.tres",
+			"position": [
+				4.5,
+				0.0,
+				30.5
+			],
+			"yaw_degrees": 180.0
 		}
 	],
 	"zoning": {

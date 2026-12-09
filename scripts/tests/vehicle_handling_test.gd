@@ -1,7 +1,7 @@
 extends Node3D
 ## Vehicle handling bench: flat ground, scripted throttle → brake → reverse.
 ## Prints ride height, 0-100 km/h time, top speed reached, braking distance.
-##   godot --headless --path . res://scenes/tests/vehicle_handling_test.tscn
+##   godot --headless --path . res://scenes/tests/vehicle_handling_test.tscn [-- --vehicle=res://data/vehicles/x.tres]
 
 var car: VehicleController
 var t := 0.0
@@ -21,7 +21,11 @@ func _ready() -> void:
 	ground.add_child(cs)
 	add_child(ground)
 	car = load("res://scenes/vehicles/vehicle.tscn").instantiate()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--vehicle="):
+			car.spec = load(arg.trim_prefix("--vehicle="))
 	add_child(car)
+	print("HANDLING vehicle=%s" % car.spec.id)
 	car.global_position = Vector3(0, 0.3, 0)
 	var dummy := Node3D.new()
 	add_child(dummy)

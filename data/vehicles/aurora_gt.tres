@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="VehicleSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "aurora_gt"
+display_name = "Solano Aurora GT"
+model_path = "res://assets/vehicles/solano/aurora_gt.glb"
+front_left_wheel = "Wheel_FL"
+front_right_wheel = "Wheel_FR"
+rear_axle = ""
+rear_left_wheel = "Wheel_RL"
+rear_right_wheel = "Wheel_RR"
+caliper_prefix = "Caliper_"
+detailed_materials = true
+seat_offset = Vector3(0.37, 0.2, -0.33)
+driver_door_offset = Vector3(1.05, 0.45, 0.09)
+headlight_height = 0.58
+headlight_spread = 0.3
+hood_camera = Vector3(0.0, 1.05, 0.95)
+mass = 1620.0
+center_of_mass = Vector3(0, 0.42, 0.05)
+body_size = Vector3(1.84, 0.62, 4.55)
+body_offset = Vector3(0, 0.5, 0.0)
+cabin_size = Vector3(1.46, 0.4, 2.0)
+cabin_offset = Vector3(0, 1.07, -0.21)
+max_engine_force = 12500.0
+max_speed_kmh = 255.0
+reverse_speed_kmh = 34.0
+gear_ratios = PackedFloat32Array(3.6, 2.4, 1.75, 1.35, 1.08, 0.88)
+final_drive = 3.4
+redline_rpm = 7200.0
+drive_rear = true
+drive_front = false
+brake_force = 62.0
+handbrake_force = 75.0
+max_steer_deg = 34.0
+high_speed_steer_deg = 8.0
+steer_speed = 3.4
+wheel_radius = 0.345
+suspension_rest = 0.14
+static_sag = 0.08
+suspension_travel = 0.14
+suspension_stiffness = 55.0
+suspension_max_force = 12000.0
+damping_compression = 2.0
+damping_relaxation = 2.6
+friction_slip = 3.6
+rear_handbrake_slip = 1.2
+roll_influence = 0.08

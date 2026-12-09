@@ -41,6 +41,8 @@ var _wheels: Array[VehicleWheel3D] = []
 var _front: Array[VehicleWheel3D] = []
 var _rear: Array[VehicleWheel3D] = []
 var _rear_axle_visual: Node3D
+## [caliper Node3D, VehicleWheel3D, base Basis] for non-spinning calipers.
+var _calipers: Array = []
 var _head_lights: Array[SpotLight3D] = []
 var _brake_light: OmniLight3D
 var _headlight_mat: StandardMaterial3D
@@ -105,17 +107,23 @@ func _build_model() -> void:
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		meshes[String(mi.name)] = mi
 		_setup_materials(mi)
+	var four := spec.rear_left_wheel != "" and spec.rear_right_wheel != ""
 	for key: String in meshes:
 		var mi: MeshInstance3D = meshes[key]
+		var rel := _rel_xform(mi)
 		if key.ends_with(spec.front_left_wheel):
-			_front.append(_make_wheel("FL", mi.position, true, mi))
+			_front.append(_make_wheel("FL", rel, true, mi, four))
 		elif key.ends_with(spec.front_right_wheel):
-			_front.append(_make_wheel("FR", mi.position, true, mi))
-		elif key.ends_with(spec.rear_axle):
+			_front.append(_make_wheel("FR", rel, true, mi, four))
+		elif four and key.ends_with(spec.rear_left_wheel):
+			_rear.append(_make_wheel("RL", rel, false, mi, four))
+		elif four and key.ends_with(spec.rear_right_wheel):
+			_rear.append(_make_wheel("RR", rel, false, mi, four))
+		elif not four and spec.rear_axle != "" and key.ends_with(spec.rear_axle):
 			var half := absf(meshes.values().filter(func(m: MeshInstance3D) -> bool:
 				return String(m.name).ends_with(spec.front_left_wheel))[0].position.x)
-			_rear.append(_make_wheel("RL", mi.position + Vector3(half, 0, 0), false, null))
-			_rear.append(_make_wheel("RR", mi.position - Vector3(half, 0, 0), false, null))
+			_rear.append(_make_wheel("RL", Transform3D(Basis.IDENTITY, mi.position + Vector3(half, 0, 0)), false, null, false))
+			_rear.append(_make_wheel("RR", Transform3D(Basis.IDENTITY, mi.position - Vector3(half, 0, 0)), false, null, false))
 			_rear_axle_visual = Node3D.new()
 			_rear_axle_visual.name = "RearAxleVisual"
 			add_child(_rear_axle_visual)
@@ -123,12 +131,33 @@ func _build_model() -> void:
 			mi.reparent(_rear_axle_visual, false)
 			mi.transform = Transform3D.IDENTITY
 	_wheels.assign(_front + _rear)
+	if spec.caliper_prefix != "":
+		for w in _wheels:
+			var key := spec.caliper_prefix + String(w.name).trim_prefix("Wheel_")
+			if meshes.has(key):
+				var c: MeshInstance3D = meshes[key]
+				var basis := _rel_xform(c).basis
+				c.reparent(self, false)
+				c.transform = Transform3D(basis, w.position)
+				_calipers.append([c, w, basis])
 
 
-func _make_wheel(wheel_name: String, center: Vector3, front: bool, mesh: MeshInstance3D) -> VehicleWheel3D:
+## Transform of a model node relative to this vehicle body.
+func _rel_xform(n: Node3D) -> Transform3D:
+	var t := n.transform
+	var p := n.get_parent()
+	while p != null and p != self:
+		if p is Node3D:
+			t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t
+
+
+func _make_wheel(wheel_name: String, rel: Transform3D, front: bool, mesh: MeshInstance3D,
+		keep_basis := false) -> VehicleWheel3D:
 	var w := VehicleWheel3D.new()
 	w.name = "Wheel_" + wheel_name
-	w.position = center + Vector3.UP * (spec.suspension_rest - spec.static_sag)
+	w.position = rel.origin + Vector3.UP * (spec.suspension_rest - spec.static_sag)
 	w.wheel_radius = spec.wheel_radius
 	w.wheel_rest_length = spec.suspension_rest
 	w.suspension_travel = spec.suspension_travel
@@ -143,11 +172,25 @@ func _make_wheel(wheel_name: String, center: Vector3, front: bool, mesh: MeshIns
 	add_child(w)
 	if mesh:
 		mesh.reparent(w, false)
-		mesh.transform = Transform3D.IDENTITY
+		# Detailed models keep the mesh orientation (right-side wheels are
+		# turned 180° so their face points outward).
+		mesh.transform = Transform3D(rel.basis if keep_basis else Basis.IDENTITY, Vector3.ZERO)
 	return w
 
 
+## Calipers ride with the hub (suspension + steering) without spinning.
+func _update_calipers() -> void:
+	for entry: Array in _calipers:
+		var c: Node3D = entry[0]
+		var w: VehicleWheel3D = entry[1]
+		var yaw := steering if w.use_as_steering else 0.0
+		c.transform = Transform3D(Basis(Vector3.UP, yaw) * (entry[2] as Basis), w.transform.origin)
+
+
 func _setup_materials(mi: MeshInstance3D) -> void:
+	if spec.detailed_materials:
+		_setup_detailed_materials(mi)
+		return
 	for s in mi.mesh.get_surface_count():
 		var src := mi.mesh.surface_get_material(s) as StandardMaterial3D
 		if src == null:
@@ -188,12 +231,64 @@ func _setup_materials(mi: MeshInstance3D) -> void:
 		mi.set_surface_override_material(s, mat)
 
 
+## Blender car generator materials. glTF brings base colour, metal,
+## roughness and emission; glass transmission and clear coat are rebuilt here.
+func _setup_detailed_materials(mi: MeshInstance3D) -> void:
+	for s in mi.mesh.get_surface_count():
+		var src := mi.mesh.surface_get_material(s) as StandardMaterial3D
+		if src == null:
+			continue
+		var mat := src.duplicate() as StandardMaterial3D
+		match src.resource_name:
+			"Paint":
+				if spec.paint.a > 0.0:
+					mat.albedo_color = spec.paint
+				mat.clearcoat_enabled = true
+				mat.clearcoat = 1.0
+				mat.clearcoat_roughness = 0.04
+			"Glass":
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				mat.albedo_color = Color(src.albedo_color.r * 0.18, src.albedo_color.g * 0.2, src.albedo_color.b * 0.22, 0.42)
+				mat.metallic = 0.1
+				mat.roughness = 0.03
+				mat.metallic_specular = 0.9
+				mat.cull_mode = BaseMaterial3D.CULL_BACK
+			"LightLens":
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				mat.albedo_color = Color(0.9, 0.93, 0.96, 0.16)
+				mat.roughness = 0.03
+				mat.metallic_specular = 0.9
+			"TailLens":
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				mat.albedo_color = Color(0.55, 0.02, 0.02, 0.55)
+				mat.roughness = 0.05
+				mat.emission_enabled = false
+			"Headlight":
+				mat.emission_enabled = true
+				mat.emission = Color(1.0, 0.96, 0.9)
+				mat.emission_energy_multiplier = 0.6
+				_headlight_mat = mat
+			"TailLight":
+				mat.emission_enabled = true
+				mat.emission = Color(1.0, 0.06, 0.03)
+				mat.emission_energy_multiplier = 0.3
+				_taillight_mat = mat
+			"Indicator":
+				mat.emission_energy_multiplier = 0.4
+			"Screen":
+				mat.emission_energy_multiplier = 0.8
+			"Chrome", "Mirror":
+				mat.metallic = 1.0
+				mat.roughness = 0.06
+		mi.set_surface_override_material(s, mat)
+
+
 func _build_lights() -> void:
 	var aabb := _model_aabb()
 	for side in [-1.0, 1.0]:
 		var l := SpotLight3D.new()
 		l.name = "Headlight"
-		l.position = Vector3(side * aabb.size.x * 0.33, 0.62, aabb.end.z - 0.05)
+		l.position = Vector3(side * aabb.size.x * spec.headlight_spread, spec.headlight_height, aabb.end.z - 0.05)
 		l.rotation = Vector3(deg_to_rad(-4.0), PI, 0)
 		l.spot_range = 45.0
 		l.spot_angle = 28.0
@@ -216,9 +311,9 @@ func _model_aabb() -> AABB:
 	var result := AABB()
 	var first := true
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		if mi.get_parent() != _model:
+		if mi.get_parent() != _model and not spec.detailed_materials:
 			continue
-		var box := mi.transform * mi.mesh.get_aabb()
+		var box := _rel_xform(mi) * mi.mesh.get_aabb()
 		result = box if first else result.merge(box)
 		first = false
 	return result
@@ -341,6 +436,7 @@ func _physics_process(delta: float) -> void:
 	_update_damage()
 	_update_lights(braking > 0.05 or (handbrake_on and driver != null))
 	_update_rear_axle_visual()
+	_update_calipers()
 	_prev_velocity = linear_velocity
 
 
@@ -449,7 +545,7 @@ func set_headlights(on: bool) -> void:
 	for l in _head_lights:
 		l.visible = on
 	if _headlight_mat:
-		_headlight_mat.emission_energy_multiplier = 3.5 if on else 0.2
+		_headlight_mat.emission_energy_multiplier = 3.5 if on else (0.6 if spec.detailed_materials else 0.2)
 
 
 func _update_lights(braking: bool) -> void:
@@ -561,11 +657,11 @@ func set_driver(d: Node3D) -> void:
 
 
 func get_driver_door_position() -> Vector3:
-	return global_transform * Vector3(1.05, 0.5, 0.15)
+	return global_transform * spec.driver_door_offset
 
 
 func get_seat_transform() -> Transform3D:
-	return global_transform * Transform3D(Basis.IDENTITY, Vector3(0.38, 0.25, 0.05))
+	return global_transform * Transform3D(Basis.IDENTITY, spec.seat_offset)
 
 
 ## Find a free spot next to the car: driver side, passenger side, then roof.

@@ -10,8 +10,28 @@ extends Resource
 @export var front_left_wheel := "_FrontLeftWheel"
 @export var front_right_wheel := "_FrontRightWheel"
 @export var rear_axle := "_BackWheels"
+## Detailed models (tools/blender/cars): separate rear wheels. When both are
+## set, `rear_axle` is ignored.
+@export var rear_left_wheel := ""
+@export var rear_right_wheel := ""
+## Brake calipers named <prefix>FL/FR/RL/RR: they follow steering and
+## suspension but do not spin with the wheel.
+@export var caliper_prefix := ""
+## Material set of the Blender car generator (Paint, Glass, LightLens,
+## Headlight, TailLight, ...) instead of the low-poly pack's names.
+@export var detailed_materials := false
 ## Paint override for the "Blue"/body material (alpha 0 keeps the original).
 @export var paint := Color(0, 0, 0, 0)
+
+@export_group("Cabin & lights")
+## Driver seat (character anchor) in the car's local space.
+@export var seat_offset := Vector3(0.38, 0.25, 0.05)
+@export var driver_door_offset := Vector3(1.05, 0.5, 0.15)
+## Headlight spot height and lateral spread (fraction of the model width).
+@export var headlight_height := 0.62
+@export var headlight_spread := 0.33
+## Hood camera position (zero = the camera's default).
+@export var hood_camera := Vector3.ZERO
 
 @export_group("Body")
 @export var mass := 1320.0

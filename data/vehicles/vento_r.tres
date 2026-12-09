@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="VehicleSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "vento_r"
+display_name = "Solano Vento R"
+model_path = "res://assets/vehicles/solano/vento_r.glb"
+front_left_wheel = "Wheel_FL"
+front_right_wheel = "Wheel_FR"
+rear_axle = ""
+rear_left_wheel = "Wheel_RL"
+rear_right_wheel = "Wheel_RR"
+caliper_prefix = "Caliper_"
+detailed_materials = true
+seat_offset = Vector3(0.36, 0.15, -0.25)
+driver_door_offset = Vector3(1.05, 0.4, 0.25)
+headlight_height = 0.52
+headlight_spread = 0.3
+hood_camera = Vector3(0.0, 0.92, 0.85)
+mass = 1520.0
+center_of_mass = Vector3(0, 0.36, -0.15)
+body_size = Vector3(1.86, 0.64, 4.4)
+body_offset = Vector3(0, 0.46, -0.02)
+cabin_size = Vector3(1.36, 0.38, 2.0)
+cabin_offset = Vector3(0, 1.0, -0.4)
+max_engine_force = 14500.0
+max_speed_kmh = 310.0
+reverse_speed_kmh = 34.0
+gear_ratios = PackedFloat32Array(3.3, 2.3, 1.75, 1.38, 1.12, 0.94, 0.8)
+final_drive = 3.5
+redline_rpm = 8500.0
+drive_rear = true
+drive_front = true
+brake_force = 80.0
+handbrake_force = 80.0
+max_steer_deg = 32.0
+high_speed_steer_deg = 7.0
+steer_speed = 3.6
+wheel_radius = 0.34
+suspension_rest = 0.12
+static_sag = 0.07
+suspension_travel = 0.12
+suspension_stiffness = 62.0
+suspension_max_force = 13000.0
+damping_compression = 2.2
+damping_relaxation = 2.8
+friction_slip = 4.0
+rear_handbrake_slip = 1.25
+roll_influence = 0.06
