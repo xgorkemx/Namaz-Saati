@@ -26,9 +26,9 @@ extends Node3D
 @export var vehicle_fov_boost := 14.0
 @export var auto_center_delay := 1.4
 @export_group("Aim")
-@export var aim_distance := 1.35
-@export var aim_height := 1.6
-@export var aim_shoulder := 0.62
+@export var aim_distance := 1.75
+@export var aim_height := 1.62
+@export var aim_shoulder := 0.78
 @export var crouch_drop := 0.45
 
 @onready var pitch_pivot: Node3D = $Pitch

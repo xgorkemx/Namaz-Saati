@@ -80,6 +80,11 @@ func _ready() -> void:
 		var wt: Node = load("res://scripts/tests/weapon_system_test.gd").new()
 		wt.name = "WeaponSystemTest"
 		add_child(wt)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--weaponshots="):
+			var ws: Node = load("res://scripts/tests/weapon_screenshots.gd").new()
+			ws.name = "WeaponScreenshots"
+			add_child(ws)
 
 
 ## Part 2 weapon system: inventory (all weapons owned for now), effects,

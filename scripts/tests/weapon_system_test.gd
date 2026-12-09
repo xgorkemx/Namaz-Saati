@@ -322,16 +322,56 @@ func _run() -> void:
 	_check("x_pistol_slide_lock_auto_reload", locked and auto_reload and not r.slide_locked
 		and c.inventory.mag(&"pistol_heavy") == r.data.magazine_size, "locked=%s auto_reload=%s" % [locked, auto_reload])
 
-	# Holster + entering a vehicle unarms.
+	# Weapon wheel with the stats card (screenshot only).
+	if main.combat_hud:
+		main.combat_hud.weapon_wheel.open()
+		await _wait(0.4)
+		await _shot("08_weapon_wheel")
+		main.combat_hud.weapon_wheel.close(false)
+
+	# Holster.
 	c.input_aim = false
 	c.request_holster()
 	var holstered := await _until(func() -> bool: return c.state == "unarmed", 3.0)
 	_check("x_holster", holstered and not r.has_weapon(), "state=%s" % c.state)
 
+	# Performance: frame cost unarmed vs. full-auto fire (FX, audio, rays,
+	# IK, springs all active).
+	var idle := await _measure(2.0)
+	c.request_equip(&"smg_light")
+	await _until(func() -> bool: return c.state == "idle", 4.0)
+	c.inventory.add_ammo(&"smg_light", 500)
+	c.input_aim = true
+	await _wait(0.5)
+	var armed := await _measure(2.0)
+	c.input_fire = true
+	var firing := await _measure(2.0)
+	c.input_fire = false
+	c.input_aim = false
+	print("WEAPON perf unarmed: process=%.2fms physics=%.2fms draw_calls=%d fps=%.0f" % idle)
+	print("WEAPON perf armed+aiming: process=%.2fms physics=%.2fms draw_calls=%d fps=%.0f" % armed)
+	print("WEAPON perf full-auto: process=%.2fms physics=%.2fms draw_calls=%d fps=%.0f" % firing)
+
 	var stats := c.stats()
 	print("WEAPON stats shots=%d hits=%d" % [stats.shots, stats.hits])
 	print("WEAPON RESULT %s (%d failures)" % ["OK" if failures == 0 else "FAILED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _measure(seconds: float) -> Array:
+	var n := 0
+	var proc := 0.0
+	var phys := 0.0
+	var dc := 0
+	var t0 := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - t0 < int(seconds * 1e6):
+		await get_tree().process_frame
+		proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		dc = maxi(dc, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+		n += 1
+	var fps := n / maxf((Time.get_ticks_usec() - t0) / 1e6, 0.001)
+	return [proc / maxi(n, 1), phys / maxi(n, 1), dc, fps]
 
 
 func _spawn_npc(pos: Vector3) -> NpcCharacter:
