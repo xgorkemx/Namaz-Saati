@@ -400,7 +400,7 @@ func _solve(_delta: float) -> void:
 		var carry_pocket := sh_r + a_flat * Vector3(0.06, -0.2, 0.06)
 		sprint_xf = Transform3D(carry, carry_pocket - carry * stock)
 	else:
-		var grip := sh_r + a_pitch * Vector3(0.17, -0.06, 0.4)
+		var grip := sh_r + a_pitch * Vector3(0.12, 0.05, 0.42)
 		var to_t := aim_point - grip
 		if to_t.length() < 2.0:
 			to_t = aim_dir

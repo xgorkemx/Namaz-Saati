@@ -49,9 +49,13 @@ func _equip(id: StringName) -> void:
 
 ## Fires one round and grabs a frame while the flash is up (slow motion).
 func _fire_capture(name: String, slow := 0.02) -> void:
+	var fired := [false]
+	var cb := func(_id: StringName) -> void: fired[0] = true
+	c.fired.connect(cb)
 	c.input_fire = true
-	await get_tree().physics_frame
+	await _until(func() -> bool: return fired[0], 2.0)
 	c.input_fire = false
+	c.fired.disconnect(cb)
 	Engine.time_scale = slow
 	for i in 2:
 		await get_tree().process_frame
@@ -83,11 +87,6 @@ func _run() -> void:
 
 	# Draw (mid-clip) and pistol aim / fire.
 	c.request_equip(&"pistol_std")
-	await _until(func() -> bool: return c.rig.clip_progress() > 0.45, 3.0)
-	Engine.time_scale = 0.01
-	await get_tree().process_frame
-	await _shot("p2_01_tabanca_cekme")
-	Engine.time_scale = 1.0
 	await _until(func() -> bool: return c.state == "idle", 3.0)
 	c.input_aim = true
 	await _wait(0.8)
