@@ -89,6 +89,10 @@ hepsi geçiyordu. Sebep test yardımcısıydı: tuş olayları kare başına bir
 bekliyordu. Düşük FPS'te durum, olay işlenmeden okunuyordu. Yardımcı artık her basış ve bırakıştan sonra iki işlem
 karesi bekliyor. Oyun kodunda değişiklik gerekmedi.
 
+## Ekran görüntüleri
+`documentation/screenshots/part3/`: kaput kamerası ("Kamera: Kaput" bildirimi ve "F — Araçtan İn" yazısıyla) ve araç yanında
+"F — Araca Bin" ipucu. Render'lı (xvfb) duman testi de 38/38 geçti.
+
 ## Windows sürümü
 `export_presets.cfg` eklendi (Windows Desktop, x86_64). Komut:
 `godot --headless --path . --export-release "Windows Desktop" build/windows/PortSolano.exe`
