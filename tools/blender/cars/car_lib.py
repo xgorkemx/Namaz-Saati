@@ -166,6 +166,9 @@ def build_materials(D):
     mats = {
         "Paint": make_material("Paint", p["color"], p.get("metallic", 0.0), p.get("roughness", 0.32),
                                coat=1.0, coat_rough=0.03),
+        # Second body colour (two-tone roofs, stripes); defaults to the paint.
+        "Paint2": make_material("Paint2", D.get("paint2", p)["color"], D.get("paint2", p).get("metallic", 0.0),
+                                D.get("paint2", p).get("roughness", 0.32), coat=1.0, coat_rough=0.03),
         "Glass": make_material("Glass", D.get("glass_tint", (0.80, 0.86, 0.86)), 0.0, 0.0, transmission=1.0,
                                ior=1.5, thin_wall=True),
         "Trim": make_material("Trim", (0.03, 0.03, 0.035), 0.0, 0.18, coat=0.5),
@@ -933,7 +936,7 @@ def build_wheel(name, D, mats, front=True):
     parts.append(rim_ob)
     # Spokes
     style = W.get("style", "split5")
-    n_sp = {"split5": 5, "y5": 5, "turbine": 10, "mesh10": 10}.get(style, 5)
+    n_sp = W.get("spokes", {"split5": 5, "y5": 5, "turbine": 10, "mesh10": 10, "steel": 0}.get(style, 5))
     r_hub = W.get("hub_radius", 0.085)
     r_out = r_rim - 0.022
     dish = W.get("dish", 0.045)  # how far the hub sits inward of the lip
@@ -1010,6 +1013,33 @@ def build_wheel(name, D, mats, front=True):
                 bm.faces.new(rings[-1])
                 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
                 parts.append(subdivide(bm_object(f"{name}_arm{k}{side}", bm, mats["Rim"]), 1))
+    if style == "steel":
+        # Pressed steel wheel: a dished disc with round vent holes (+ optional hubcap).
+        prof = [(r_hub, face_x - dish), (r_hub + 0.035, face_x - dish + 0.004), ((r_hub + r_out) * 0.5, face_x - dish * 0.5),
+                (r_out - 0.02, face_x - 0.006), (r_out + 0.012, face_x - 0.014)]
+        v, f, fm = revolve(prof, segs)
+        dob = mesh_object(name + "_disc_face", v, f, [mats["Rim"]], fm)
+        orient_outward(dob, Vector((1, 0, 0)))
+        parts.append(dob)
+        bm = bmesh.new()
+        rr = (r_hub + r_out) * 0.52
+        n_h = W.get("holes", 8)
+        for k in range(n_h):
+            a = 2 * math.pi * k / n_h
+            m = Matrix.Translation((face_x - dish * 0.48 + 0.0035, math.cos(a) * rr, math.sin(a) * rr)) @ \
+                Matrix.Rotation(math.pi / 2, 4, "Y")
+            bmesh.ops.create_circle(bm, cap_ends=True, segments=12, radius=(r_out - r_hub) * 0.16, matrix=m)
+        hob = bm_object(name + "_vents", bm, mats["Gap"], smooth=False)
+        orient_outward(hob, Vector((1, 0, 0)))
+        parts.append(hob)
+        if W.get("hubcap"):
+            hc = W["hubcap"]
+            cap_p = [(0.0, face_x + 0.02), (hc * 0.5, face_x + 0.016), (hc * 0.85, face_x + 0.006), (hc, face_x - 0.008),
+                     (hc * 0.98, face_x - 0.02)]
+            v, f, fm = revolve(cap_p, segs)
+            cob = mesh_object(name + "_hubcap", v, f, [mats["RimAccent"]], fm)
+            orient_outward(cob, Vector((1, 0, 0)))
+            parts.append(cob)
     # Hub disc + centre cap + lug nuts
     hx = face_x - dish
     hub_prof = [(0.0, hx + 0.012), (0.03, hx + 0.012), (0.034, hx + 0.008), (r_hub + 0.01, hx),

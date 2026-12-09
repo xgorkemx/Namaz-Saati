@@ -666,3 +666,9 @@ CARS = {
     "terra_ev": TERRA_EV,
     "vento_r": VENTO_R,
 }
+
+
+# 20 more vehicles from the archetype factory (fleet.py).
+from fleet import FLEET  # noqa: E402
+
+CARS.update(FLEET)
