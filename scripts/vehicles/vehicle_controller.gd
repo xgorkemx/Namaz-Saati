@@ -11,6 +11,11 @@ extends VehicleBody3D
 
 signal health_changed(health: float, max_health: float)
 signal destroyed
+## Emitted when the driver toggles the engine (R) or headlights (E).
+signal engine_changed(on: bool)
+signal headlights_toggled(on: bool)
+## Emitted when R is pressed but the engine is too damaged to start.
+signal engine_start_failed
 
 @export var spec: VehicleSpec
 @export var save_id := "vehicle_0"
@@ -23,6 +28,9 @@ var health := 100.0
 var gear := 1 # -1 reverse, 0 neutral, 1..n
 var rpm := 850.0
 var headlights_on := false
+## Starts automatically when a driver gets in, R toggles it, stops on exit.
+var engine_on := false
+var _crank_t := 0.0
 var throttle := 0.0
 var brake_input := 0.0
 var steer_input := 0.0
@@ -287,17 +295,18 @@ func _physics_process(delta: float) -> void:
 	var drive_force := 0.0
 	var braking := 0.0
 	if driver and alive:
+		# Engine off: the brakes still work, but there is no drive or reverse.
 		if throttle > 0.05:
 			if speed < -1.0:
 				braking = throttle
-			else:
+			elif engine_on:
 				if gear <= 0:
 					gear = 1
 				drive_force = throttle
 		if brake_input > 0.05:
 			if speed > 1.0:
 				braking = maxf(braking, brake_input)
-			else:
+			elif engine_on:
 				gear = -1
 				drive_force = -brake_input
 	elif not driver:
@@ -352,8 +361,30 @@ func _read_input(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if driver and event.is_action_pressed("vehicle_headlights"):
+	if not driver:
+		return
+	if event.is_action_pressed("vehicle_headlights"):
 		set_headlights(not headlights_on)
+		headlights_toggled.emit(headlights_on)
+	elif event.is_action_pressed("vehicle_engine"):
+		if not set_engine(not engine_on):
+			engine_start_failed.emit()
+
+
+## Starts / stops the engine. Returns false if it cannot start (wrecked).
+func set_engine(on: bool) -> bool:
+	if on and health <= 0.0:
+		return false
+	if on == engine_on:
+		return true
+	engine_on = on
+	if on:
+		_crank_t = 0.55
+	else:
+		gear = 0
+		engine_force = 0.0
+	engine_changed.emit(on)
+	return true
 
 
 func _torque_curve(r: float) -> float:
@@ -363,6 +394,9 @@ func _torque_curve(r: float) -> float:
 
 
 func _update_gearbox(speed: float) -> void:
+	if not engine_on:
+		rpm = lerpf(rpm, 0.0, 0.08)
+		return
 	var wheel_rpm := absf(speed) / spec.wheel_radius * 60.0 / TAU
 	if gear > 0:
 		var ratio: float = spec.gear_ratios[gear - 1] * spec.final_drive
@@ -448,6 +482,7 @@ func take_hit(amount: float, _at: Vector3, _dir: Vector3) -> void:
 		var pm := _smoke.process_material as ParticleProcessMaterial
 		pm.color = Color(0.08, 0.08, 0.08, 0.7)
 		_smoke.amount = 96
+		set_engine(false)
 		destroyed.emit()
 
 
@@ -455,6 +490,8 @@ func repair() -> void:
 	health = spec.max_health
 	_smoke.emitting = false
 	health_changed.emit(health, spec.max_health)
+	if driver:
+		set_engine(true)
 
 
 # --- Audio ------------------------------------------------------------------
@@ -473,7 +510,8 @@ func _fill_audio(delta: float) -> void:
 	var frames := _playback.get_frames_available()
 	if frames <= 0:
 		return
-	var running := health > 0.0 and (driver != null or rpm > spec.idle_rpm * 1.05)
+	var running := health > 0.0 and engine_on and _crank_t <= 0.0
+	_crank_t = maxf(_crank_t - delta, 0.0)
 	var fire_hz := rpm / 60.0 * 2.0 # 4-cylinder: 2 firing pulses per revolution
 	var load_amt := clampf(throttle, 0.15, 1.0)
 	var engine_amp := (0.16 + 0.22 * load_amt) if running else 0.0
@@ -490,6 +528,10 @@ func _fill_audio(delta: float) -> void:
 		if _impact_env > 0.001:
 			sample += _noise_lp * _impact_env * 1.6
 			_impact_env *= 0.9993
+		if _crank_t > 0.0:
+			# Starter motor: a fast, rough whirr under the first combustion.
+			var whirr := sin(_phase * TAU * 6.0) * 0.5 + 0.5
+			sample += _noise_lp * 0.5 * whirr
 		if _horn:
 			_horn_phase = fmod(_horn_phase + 1.0 / MIX_RATE, 1.0)
 			sample += (sign(sin(_horn_phase * TAU * 392.0)) * 0.12 + sign(sin(_horn_phase * TAU * 494.0)) * 0.1)
@@ -513,6 +555,9 @@ func set_driver(d: Node3D) -> void:
 	if d == null:
 		throttle = 0.0
 		brake_input = 0.0
+		set_engine(false)
+	else:
+		set_engine(true) # GTA-style: the engine starts as you get in
 
 
 func get_driver_door_position() -> Vector3:
@@ -564,6 +609,7 @@ func save_state() -> Dictionary:
 		"transform": SaveSystem.pack_transform(global_transform),
 		"health": health,
 		"headlights": headlights_on,
+		"engine": engine_on,
 	}
 
 
@@ -576,3 +622,4 @@ func load_state(data: Dictionary) -> void:
 	health = float(data.get("health", spec.max_health))
 	take_hit(0.0, global_position, Vector3.ZERO)
 	set_headlights(bool(data.get("headlights", false)))
+	engine_on = bool(data.get("engine", false)) and health > 0.0

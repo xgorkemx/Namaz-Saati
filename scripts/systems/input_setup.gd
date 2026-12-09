@@ -26,7 +26,6 @@ func _bindings() -> Dictionary:
 		"jump": [_key(KEY_SPACE), _pad(JOY_BUTTON_X)],
 		"crouch": [_key(KEY_C), _key(KEY_CTRL), _pad(JOY_BUTTON_B)],
 		"attack": [_mouse(MOUSE_BUTTON_LEFT), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)],
-		"interact": [_key(KEY_F), _key(KEY_E), _pad(JOY_BUTTON_Y)],
 		# Weapons
 		"aim": [_mouse(MOUSE_BUTTON_RIGHT), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)],
 		"reload": [_key(KEY_R), _pad(JOY_BUTTON_RIGHT_SHOULDER)],
@@ -48,13 +47,18 @@ func _bindings() -> Dictionary:
 		"camera_zoom_in": [_mouse(MOUSE_BUTTON_WHEEL_UP)],
 		"camera_zoom_out": [_mouse(MOUSE_BUTTON_WHEEL_DOWN)],
 		"camera_look_back": [_key(KEY_V), _pad(JOY_BUTTON_RIGHT_STICK)],
-		# Vehicle
+		# Vehicle. F enters and exits (never E). Keys shared with on-foot
+		# actions (C crouch / R reload / Space jump) are context-separated: the
+		# on-foot handlers ignore them while driving and vice versa.
+		"vehicle_enter_exit": [_key(KEY_F), _pad(JOY_BUTTON_Y)],
 		"vehicle_throttle": [_key(KEY_W), _key(KEY_UP), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)],
 		"vehicle_brake": [_key(KEY_S), _key(KEY_DOWN), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)],
 		"vehicle_steer_left": [_key(KEY_A), _key(KEY_LEFT), _axis(JOY_AXIS_LEFT_X, -1.0)],
 		"vehicle_steer_right": [_key(KEY_D), _key(KEY_RIGHT), _axis(JOY_AXIS_LEFT_X, 1.0)],
 		"vehicle_handbrake": [_key(KEY_SPACE), _pad(JOY_BUTTON_X)],
-		"vehicle_headlights": [_key(KEY_H), _pad(JOY_BUTTON_DPAD_UP)],
+		"vehicle_headlights": [_key(KEY_E), _pad(JOY_BUTTON_DPAD_UP)],
+		"vehicle_camera": [_key(KEY_C), _pad(JOY_BUTTON_DPAD_RIGHT)],
+		"vehicle_engine": [_key(KEY_R), _pad(JOY_BUTTON_DPAD_DOWN)],
 		"vehicle_horn": [_key(KEY_Q), _pad(JOY_BUTTON_LEFT_SHOULDER)],
 		# UI / meta
 		"pause": [_key(KEY_ESCAPE), _pad(JOY_BUTTON_START)],

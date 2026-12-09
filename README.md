@@ -32,15 +32,23 @@ haritası, markası, müziği veya varlığı kullanılmaz.
 | Kategori seç (tabanca, hafif makineli, tüfek, pompalı, keskin nişancı) | 1 – 5 | D-pad sağ: sıradaki |
 | Silahı kılıfa koy | ` veya 0 | D-pad aşağı |
 | Omuz değiştir / atış modu | X / B | D-pad sol |
-| Araca bin / in | F veya E | Y |
 | Kamera / zoom / arkaya bak | Fare / tekerlek / V | Sağ çubuk |
 
-| Araç | Tuş |
-|---|---|
-| Gaz / Fren – geri vites | W / S |
-| Direksiyon | A / D |
-| El freni | Space |
-| Far / Korna | H / Q |
+| Araç | Tuş | Gamepad |
+|---|---|---|
+| Araca bin / araçtan in | **F** (E kullanılmaz) | Y |
+| Gaz | W | RT |
+| Fren / geri vites | S | LT |
+| Sola / sağa dön | A / D | Sol çubuk |
+| El freni | Space | X |
+| Kamera değiştir (yakın takip → uzak takip → kaput) | C | D-pad sağ |
+| Farları aç / kapat | E | D-pad yukarı |
+| Motoru çalıştır / durdur (binince kendiliğinden çalışır) | R | D-pad aşağı |
+| Korna | Q | LB |
+
+Aynı tuşun yayada ve araçta farklı işi var: C yayada çömelir, araçta kamera değiştirir; R yayada şarjör
+değiştirir, araçta motoru açar/kapar; Space yayada zıplar, araçta el frenidir. Her işlev yalnız kendi bağlamında
+çalışır. Duman testi bunu ve aynı bağlamda tuş çakışması olmadığını kontrol eder.
 
 Sistem: **Esc** duraklat · **F5** hızlı kayıt · **F9** hızlı yükle · **F8** grafik kalitesi · **F1** kontroller · **F3** hata ayıklama.
 Zaman: **T** saati 1 saat ileri al · **N** gün/gece döngüsünü başlat/durdur (varsayılan: 1 oyun günü = 24 dakika).
@@ -197,7 +205,7 @@ Açılan komşu kenardaki sınır duvarı (`BoundaryBuilder.open_edges_for`) ve 
 ## Testler
 
 ```bash
-# Otomatik oynanış testi (gerçek ana sahne, simüle girdi; 21 kontrol). Başarılıysa çıkış kodu 0:
+# Otomatik oynanış testi (gerçek ana sahne, simüle girdi ve gerçek tuş olayları; 38 kontrol: araç tuşları, tuş çakışması dahil). Başarılıysa çıkış kodu 0:
 godot --headless --path . -- --autotest --no-mouse-capture
 # Silah sistemi testi (çekme, konum, nişan, ateş, tepme, doldurma, geçişler, değiştirme, NPC hasarı,
 # kamera-nişangâh hizası + pompa, sürgü, dürbün, sürgü kilidi). Başarılıysa çıkış kodu 0:

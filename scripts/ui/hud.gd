@@ -157,14 +157,18 @@ SİLAH
   1-5 ...................... Kategori: tabanca, makineli, tüfek, pompalı, keskin
   ` / 0 / D-pad aşağı ...... Silahı kılıfına koy
   X / D-pad sol ............ Omuz değiştir,  B: Atış modu
-  F / E / Y ................ Araca bin / in
   Fare / Sağ çubuk ......... Kamera,  Tekerlek: yakınlaştır
   V ........................ Arkaya bak
 ARAÇ
-  W / S .................... Gaz / Fren - Geri vites
-  A / D .................... Direksiyon
+  F / Y .................... Araca bin / Araçtan in
+  W ........................ Gaz
+  S ........................ Fren / Geri vites
+  A / D .................... Sola / Sağa dön
   Space .................... El freni
-  H ........................ Farlar,  Q: Korna
+  C ........................ Kamera değiştir (yakın, uzak, kaput)
+  E ........................ Farları aç / kapat
+  R ........................ Motoru çalıştır / durdur
+  Q ........................ Korna
 SİSTEM
   Esc: Duraklat   F5: Hızlı kayıt   F9: Hızlı yükle
   F8: Grafik kalitesi   F3: Hata ayıklama   F1: Bu panel

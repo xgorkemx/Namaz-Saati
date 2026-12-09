@@ -25,6 +25,12 @@ extends Node3D
 @export var sprint_fov_boost := 8.0
 @export var vehicle_fov_boost := 14.0
 @export var auto_center_delay := 1.4
+@export_group("Vehicle views")
+## C cycles: near chase (vehicle_distance/height), far chase, hood view.
+@export var vehicle_far_distance := 10.5
+@export var vehicle_far_height := 2.9
+## Hood camera position in the car's local space (+Z = forward).
+@export var hood_offset := Vector3(0.0, 1.32, 0.35)
 @export_group("Aim")
 @export var aim_distance := 1.75
 @export var aim_height := 1.62
@@ -39,6 +45,12 @@ var yaw := 0.0
 var pitch := -12.0
 var zoom := 1.0
 var vehicle_mode := false
+
+signal vehicle_view_changed(view_name: String)
+enum VehicleView { NEAR, FAR, HOOD }
+const VEHICLE_VIEW_NAMES := ["Yakın takip", "Uzak takip", "Kaput"]
+var vehicle_view := VehicleView.NEAR
+var _hood_w := 0.0
 var _idle_t := 0.0
 var _distance := 3.4
 var _height := 1.55
@@ -135,6 +147,8 @@ func _process(delta: float) -> void:
 	_prev_target_pos = target_pos
 	var speed := Vector2(target_vel.x, target_vel.z).length()
 
+	var hood_on := vehicle_mode and vehicle_view == VehicleView.HOOD
+	_hood_w = lerpf(_hood_w, 1.0 if hood_on else 0.0, 1.0 - exp(-12.0 * delta))
 	if vehicle_mode:
 		_auto_center(delta, speed)
 
@@ -148,11 +162,14 @@ func _process(delta: float) -> void:
 	var foot_d := lerpf(foot_distance * zoom, aim_distance, aim)
 	var foot_h := lerpf(foot_height, aim_height, aim) - crouch_drop * _crouch
 	var foot_s := lerpf(foot_shoulder, aim_shoulder, aim) * _side
-	_distance = lerpf(_distance, vehicle_distance * zoom if vehicle_mode else foot_d, ka if aim > 0.01 else k)
-	_height = lerpf(_height, vehicle_height if vehicle_mode else foot_h, ka if aim > 0.01 else k)
+	var veh_d: float = [vehicle_distance * zoom, vehicle_far_distance * zoom, 0.0][vehicle_view]
+	var veh_h: float = [vehicle_height, vehicle_far_height, hood_offset.y][vehicle_view]
+	_distance = lerpf(_distance, veh_d if vehicle_mode else foot_d, ka if (aim > 0.01 or hood_on) else k)
+	_height = lerpf(_height, veh_h if vehicle_mode else foot_h, ka if (aim > 0.01 or hood_on) else k)
 	_shoulder = lerpf(_shoulder, 0.0 if vehicle_mode else foot_s, ka if aim > 0.01 else k)
 
-	global_position = global_position.lerp(_focus_point(), 1.0 - exp(-follow_sharpness * delta))
+	# The hood view is rigidly attached to the car (no follow lag).
+	global_position = global_position.lerp(_focus_point(), lerpf(1.0 - exp(-follow_sharpness * delta), 1.0, _hood_w))
 	var look_back := Input.is_action_pressed("camera_look_back")
 	rotation = Vector3(0, yaw + (PI if look_back else 0.0), 0)
 	pitch_pivot.rotation = Vector3(deg_to_rad(pitch), 0, 0)
@@ -227,11 +244,30 @@ func swap_shoulder() -> void:
 
 
 func _focus_point() -> Vector3:
-	return target.global_position + Vector3.UP * _height
+	var p := target.global_position + Vector3.UP * _height
+	if _hood_w > 0.001 and vehicle_mode:
+		var hood := target.global_transform * Vector3(hood_offset.x, _height, hood_offset.z)
+		p = p.lerp(hood, _hood_w)
+	return p
+
+
+## C in a vehicle: near chase -> far chase -> hood view -> near chase.
+func cycle_vehicle_view() -> void:
+	vehicle_view = ((vehicle_view + 1) % VEHICLE_VIEW_NAMES.size()) as VehicleView
+	if vehicle_view == VehicleView.HOOD and is_instance_valid(target):
+		yaw = target.global_rotation.y + PI
+		pitch = -4.0
+	vehicle_view_changed.emit(VEHICLE_VIEW_NAMES[vehicle_view])
 
 
 ## Swing behind the car when the player isn't steering the camera.
 func _auto_center(delta: float, speed: float) -> void:
+	if vehicle_view == VehicleView.HOOD:
+		# Hood view looks down the road; mouse look springs back quickly.
+		if _idle_t > 0.35:
+			yaw = lerp_angle(yaw, target.global_rotation.y + PI, 1.0 - exp(-10.0 * delta))
+			pitch = lerpf(pitch, -4.0, 1.0 - exp(-6.0 * delta))
+		return
 	if _idle_t < auto_center_delay or speed < 2.0:
 		return
 	var behind := target.global_rotation.y + PI

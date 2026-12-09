@@ -52,6 +52,53 @@ func _tap(action: String) -> void:
 	await get_tree().physics_frame
 
 
+## Presses and releases a physical keyboard key, so the Input Map itself is
+## exercised (not just the action).
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = code
+		ev.keycode = code
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		await get_tree().physics_frame
+
+
+func _keys_of(action: String) -> Array[Key]:
+	var out: Array[Key] = []
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			out.append((ev as InputEventKey).physical_keycode)
+	return out
+
+
+## Two actions in the same context (on foot / vehicle) sharing a key is a
+## conflict; the same key in different contexts is intended (C crouch on foot,
+## C camera in the car). UI keys (F-keys, Esc, Tab) must be unique everywhere.
+func _key_conflicts() -> Array[String]:
+	var by_key := {}
+	for action in InputMap.get_actions():
+		if String(action).begins_with("ui_"):
+			continue
+		for code in _keys_of(action):
+			if not by_key.has(code):
+				by_key[code] = []
+			by_key[code].append(String(action))
+	var global_actions := ["pause", "toggle_help", "toggle_debug", "quick_save", "quick_load",
+		"quality_cycle", "time_advance", "time_cycle_toggle", "camera_look_back", "weapon_wheel"]
+	var out: Array[String] = []
+	for code: Key in by_key:
+		var acts: Array = by_key[code]
+		if acts.size() < 2:
+			continue
+		var veh := acts.filter(func(a: String) -> bool: return a.begins_with("vehicle_"))
+		var foot := acts.filter(func(a: String) -> bool: return not a.begins_with("vehicle_") and not a in global_actions)
+		var glob := acts.filter(func(a: String) -> bool: return a in global_actions)
+		if veh.size() > 1 or foot.size() > 1 or not glob.is_empty():
+			out.append("%s: %s" % [OS.get_keycode_string(code), acts])
+	return out
+
+
 func _shot(name: String) -> void:
 	if shots_dir == "" or DisplayServer.get_name() == "headless":
 		return
@@ -126,9 +173,58 @@ func _run() -> void:
 	p.teleport_to(car.get_driver_door_position() + car.global_basis.x * 0.8)
 	await _wait(0.4)
 	await _shot("03_car_side")
-	await _tap("interact")
+	# Part 3 control map: F enters / exits, never E; no same-context clashes.
+	_check("input_f_enters_exits", _keys_of("vehicle_enter_exit") == [KEY_F] and not InputMap.has_action("interact"),
+		"keys=%s" % [_keys_of("vehicle_enter_exit")])
+	var e_actions: Array[String] = []
+	for a in InputMap.get_actions():
+		if KEY_E in _keys_of(a):
+			e_actions.append(String(a))
+	_check("input_e_only_headlights", e_actions == ["vehicle_headlights"], "E -> %s" % [e_actions])
+	_check("input_vehicle_keys", _keys_of("vehicle_camera") == [KEY_C] and _keys_of("vehicle_engine") == [KEY_R]
+		and KEY_SPACE in _keys_of("vehicle_handbrake") and KEY_W in _keys_of("vehicle_throttle")
+		and KEY_S in _keys_of("vehicle_brake") and KEY_A in _keys_of("vehicle_steer_left")
+		and KEY_D in _keys_of("vehicle_steer_right"))
+	var conflicts := _key_conflicts()
+	_check("input_no_key_conflicts", conflicts.is_empty(), "%s" % [conflicts])
+	_check("hint_enter_text", p._hint == "F — Araca Bin" and main.hud._hint.text == "F — Araca Bin",
+		"hint=%s hud=%s" % [p._hint, main.hud._hint.text])
+	await _key(KEY_E)
+	await _wait(0.6)
+	_check("e_does_not_enter", not p.is_driving())
+	await _key(KEY_F)
 	await _wait(1.2)
 	_check("enter_vehicle", p.is_driving() and car.driver == p)
+	_check("hint_exit_text", main.hud._hint.text == "F — Araçtan İn", "hint=%s" % main.hud._hint.text)
+	_check("engine_auto_start", car.engine_on)
+
+	# In-vehicle controls: C camera views, E headlights, R engine.
+	var cam: ThirdPersonCamera = main.camera_rig
+	await _key(KEY_C)
+	var far_ok := cam.vehicle_view == ThirdPersonCamera.VehicleView.FAR
+	await _key(KEY_C)
+	var hood_ok := cam.vehicle_view == ThirdPersonCamera.VehicleView.HOOD
+	await _wait(0.6)
+	var hood_local := car.global_transform.affine_inverse() * cam.camera.global_position
+	await _shot("03b_hood_camera")
+	await _key(KEY_C)
+	await _wait(0.5)
+	_check("c_cycles_vehicle_camera", far_ok and hood_ok and cam.vehicle_view == ThirdPersonCamera.VehicleView.NEAR
+		and not p.crouching and hood_local.z > 0.0 and absf(hood_local.y - cam.hood_offset.y) < 0.15,
+		"hood_cam_local=%s" % hood_local)
+	var lights0 := car.headlights_on
+	await _key(KEY_E)
+	var lights1 := car.headlights_on
+	await _key(KEY_E)
+	_check("e_toggles_headlights", lights1 != lights0 and car.headlights_on == lights0 and p.is_driving())
+	await _key(KEY_R)
+	_check("r_stops_engine", not car.engine_on and p.is_driving())
+	await _hold("vehicle_throttle", 1.5)
+	var off_kmh := car.get_speed_kmh()
+	_check("no_drive_with_engine_off", off_kmh < 3.0 and car.rpm < 200.0, "speed=%.1f rpm=%d" % [off_kmh, car.rpm])
+	await _key(KEY_R)
+	_check("r_starts_engine", car.engine_on)
+	await _wait(0.6)
 
 	# Accelerate.
 	var car_start := car.global_position
@@ -157,11 +253,29 @@ func _run() -> void:
 	_check("vehicle_moved_total", car_start.distance_to(car.global_position) > 15.0)
 	await _wait(1.0)
 
-	# Exit.
-	await _tap("interact")
+	# Exit with F (E must not exit).
+	await _key(KEY_E)
+	await _wait(0.4)
+	var still_in := p.is_driving()
+	await _key(KEY_E) # restore the headlights state
+	await _key(KEY_F)
 	await _wait(1.0)
-	_check("exit_vehicle", not p.is_driving() and p.is_on_floor(), "player=%s" % p.global_position)
+	_check("exit_vehicle", still_in and not p.is_driving() and p.is_on_floor(), "player=%s" % p.global_position)
 	_check("camera_back_on_player", main.camera_rig.target == p)
+	_check("engine_stops_on_exit", not car.engine_on)
+	# On foot again: C crouches (not the car camera), F re-enters the same car.
+	await _key(KEY_C)
+	var crouched := p.crouching
+	await _key(KEY_C)
+	_check("c_crouches_on_foot", crouched and not p.crouching)
+	await _wait(0.3)
+	_check("hint_enter_again", p._hint == "F — Araca Bin", "hint=%s" % p._hint)
+	await _key(KEY_F)
+	await _wait(1.2)
+	var reentered := p.is_driving()
+	await _key(KEY_F)
+	await _wait(1.0)
+	_check("reenter_and_exit_again", reentered and not p.is_driving())
 
 	# Map bounds fail-safe: push the player outside the world.
 	var b := WorldManager.world_bounds

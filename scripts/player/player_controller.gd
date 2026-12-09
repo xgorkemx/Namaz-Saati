@@ -14,6 +14,9 @@ signal vehicle_entered(vehicle: Node3D)
 signal vehicle_exited(vehicle: Node3D)
 signal interaction_hint_changed(text: String)
 
+const HINT_ENTER := "F — Araca Bin"
+const HINT_EXIT := "F — Araçtan İn"
+
 enum State { ON_FOOT, ENTERING_VEHICLE, DRIVING, EXITING_VEHICLE }
 
 @export_group("Speeds (m/s)")
@@ -87,12 +90,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("attack"):
 			if combat == null or not combat.is_armed():
 				_punch()
-		elif event.is_action_pressed("interact"):
+		elif event.is_action_pressed("vehicle_enter_exit"):
 			var v := _nearest_vehicle()
 			if v:
 				enter_vehicle(v)
-	elif state == State.DRIVING and event.is_action_pressed("interact"):
-		exit_vehicle()
+	elif state == State.DRIVING:
+		if event.is_action_pressed("vehicle_enter_exit"):
+			exit_vehicle()
+		elif event.is_action_pressed("vehicle_camera") and camera and camera.has_method("cycle_vehicle_view"):
+			camera.cycle_vehicle_view()
 
 
 # --- On foot ----------------------------------------------------------------
@@ -264,7 +270,7 @@ func _nearest_vehicle() -> Node3D:
 
 func _update_hint() -> void:
 	var v := _nearest_vehicle()
-	var text := ("[F] %s aracına bin" % v.display_name) if v else ""
+	var text := HINT_ENTER if v else ""
 	if text != _hint:
 		_hint = text
 		interaction_hint_changed.emit(text)
@@ -283,7 +289,7 @@ func enter_vehicle(v: Node3D) -> void:
 	collision_mask = 0
 	collision.disabled = true
 	_hint = ""
-	interaction_hint_changed.emit("[F] Araçtan in")
+	interaction_hint_changed.emit(HINT_EXIT)
 	v.set_driver(self)
 	animator.enter_seat()
 	vehicle_entered.emit(v)

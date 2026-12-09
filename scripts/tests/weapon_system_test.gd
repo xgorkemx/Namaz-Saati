@@ -311,11 +311,13 @@ func _run() -> void:
 	var n := c.inventory.mag(&"pistol_heavy")
 	c.input_aim = true
 	await _wait(0.3)
-	for i in n:
+	# Fire until the magazine is empty: under CPU load a single trigger tap
+	# can land while the gun is still settling, so don't count taps.
+	var tries := 0
+	while c.inventory.mag(&"pistol_heavy") > 0 and c.state != "reloading" and tries < n * 3:
 		await _fire_one()
 		await _wait(r.data.seconds_per_shot() + 0.02)
-		if c.state == "reloading":
-			break
+		tries += 1
 	var locked := r.slide_locked
 	var auto_reload := await _until(func() -> bool: return c.state == "reloading", 1.5)
 	await _until(func() -> bool: return c.state != "reloading", 4.0)

@@ -69,6 +69,9 @@ func _ready() -> void:
 	player.vehicle_entered.connect(_on_vehicle_entered)
 	player.vehicle_exited.connect(_on_vehicle_exited)
 	player.interaction_hint_changed.connect(hud.set_hint)
+	camera_rig.vehicle_view_changed.connect(func(n: String) -> void: hud.notify("Kamera: " + n))
+	for v in get_tree().get_nodes_in_group("vehicles"):
+		_connect_vehicle_feedback(v as VehicleController)
 
 	if not GameSettings.has_cli_flag("--no-mouse-capture"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -177,7 +180,23 @@ func _on_region_entered(_id: String, display_name: String) -> void:
 	hud.show_region(display_name, WorldManager.world_name + (" · " + def.district if def and def.district != "" else ""))
 
 
+## On-screen feedback for the vehicle controls (R engine, E headlights).
+func _connect_vehicle_feedback(v: VehicleController) -> void:
+	if v == null or v.engine_changed.is_connected(_on_engine_changed):
+		return
+	v.engine_changed.connect(_on_engine_changed)
+	v.headlights_toggled.connect(func(on: bool) -> void: hud.notify("Farlar: " + ("açık" if on else "kapalı")))
+	v.engine_start_failed.connect(func() -> void: hud.notify("Motor çalışmıyor — araç hasarlı"))
+
+
+func _on_engine_changed(on: bool) -> void:
+	# Only manual R presses: the automatic start / stop on entry and exit is silent.
+	if player.state == PlayerController.State.DRIVING:
+		hud.notify("Motor: " + ("çalıştı" if on else "durdu"))
+
+
 func _on_vehicle_entered(v: Node3D) -> void:
+	_connect_vehicle_feedback(v as VehicleController)
 	camera_rig.set_target(v, true)
 	WorldManager.set_tracked_target(v)
 	hud.set_vehicle(v as VehicleController)
