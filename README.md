@@ -179,6 +179,22 @@ Ekran görüntüleri: `documentation/screenshots/part2/` (tabanca / tüfek nişa
 Ayrıntılar, QA sonuçları ve bilinen sınırlamalar: `documentation/development_log/2026-12-09_part4_araclar.md`.
 Ekran görüntüleri: `documentation/screenshots/cars/` (Blender render'ları ve oyun içi görüntüler).
 
+## Kadın oyuncu karakteri (Blender)
+
+Oyuncu artık Blender'da kodla giydirilmiş, özgün bir kadın karakter:
+
+* **Taban:** Quaternius Universal Base Characters kadın gövdesi (CC0). İskelet aynı, bu yüzden tüm animasyonlar
+  (yürüme, koşu, çömelme, silah, araç) değişmeden çalışıyor.
+* **Kıyafet:** kısa siyah deri ceket (yakalar, dik yaka, orta fermuar ve çekme dili, cep fermuarları, kol ve
+  omuz dikişleri, bel bandı ve manşetler), içeri sokulmuş beyaz tişört, kot pantolon (kemer ve toka, kemer
+  köprüleri, ön ve arka cepler, katlanmış paçalar), beyaz spor ayakkabı (ayrı taban, bağcıklar, topuk şeridi).
+* **Saç ve aksesuar:** geriye taranmış saç tutamları ve at kuyruğu, saç tokası, altın halka küpeler, gerdanlık,
+  kol saati.
+* **Üretim:** `tools/blender/character/build_female.py` (Blender 5.3). Dokular (kot, deri, saç) numpy ile üretilir.
+* **Boyut:** yaklaşık 80 bin üçgen.
+
+Ekran görüntüleri: `documentation/screenshots/character/`.
+
 ## Mimari
 
 ```
@@ -248,6 +264,10 @@ godot --path . -- --autotest --no-mouse-capture --shots=/tmp/shots
 godot --headless --path . res://scenes/tests/vehicle_handling_test.tscn -- --vehicle=res://data/vehicles/vento_r.tres
 # Yeni araçların oyun içi ekran görüntüleri (çapraz, jant, kabin, akşam farlar, sürüş, kaput kamerası):
 godot --path . -- --carshots=/tmp/cars --no-mouse-capture --no-npcs
+# Karakterin oyun içi ekran görüntüleri (çapraz, arka, yüz, ayakkabı, koşu, nişan):
+godot --path . -- --charshots=/tmp/char --no-mouse-capture --no-npcs
+# Kadın karakteri Blender'da yeniden üretme (GLB + önizleme render'ları):
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/character/build_female.py -- --out assets/characters/solano_female/solano_female.glb --render /tmp/f --pose Idle
 # Araç modellerini Blender'da yeniden üretme (render ve GLB):
 blender -b --factory-startup --python-exit-code 1 -P tools/blender/cars/build_car.py -- --car terra_ev --out /tmp/terra_ev.glb
 # Şehir önizleme kameraları (--only=..., --time=21.5 gece, --east Doğu Çarşı'yı da kur):

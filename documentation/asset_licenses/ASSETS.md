@@ -86,3 +86,10 @@ tabancaların kutu şarjörü, tüm silah animasyonları (kod ile yazılmış kl
 
 Kullanılan araçlar: Blender 5.3 (GPL; yalnız araç olarak kullanıldı, çıktılar projeye aittir) ve kurulu Blender
 skill'leri (`blender-asset-qa` QA betiği, `blender-export-pipelines` GLB dışa aktarımı).
+
+## Kadın oyuncu karakteri (Blender)
+
+| İçerik | Kaynak | Lisans | Proje yolu | Not |
+|---|---|---|---|---|
+| Solano kadın oyuncu karakteri (ceket, tişört, kot, spor ayakkabı, saç, aksesuarlar) | Bu projede Python ile koddan üretildi (`tools/blender/character/build_female.py`) | Projenin kendi içeriği | `assets/characters/solano_female/solano_female.glb` | Çıplak taban gövde, yüz, gözler ve kaşlar Quaternius **Universal Base Characters** paketindeki `Superhero_Female_FullBody` modelinden (CC0 1.0, yukarıdaki satır). Kıyafetler, saç ve aksesuarlar bu gövdenin üzerine Blender'da kodla modellendi. GLB bu CC0 dokuları içinde taşır. |
+| Kot, deri ve saç dokuları | Bu projede numpy ile üretildi (FFT gürültüsü) | Projenin kendi içeriği | `assets/characters/solano_female/textures/` | Kaynak PNG'ler; GLB'nin içine paketlenir. |
