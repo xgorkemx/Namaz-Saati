@@ -61,7 +61,11 @@ func _key(code: Key) -> void:
 		ev.keycode = code
 		ev.pressed = pressed
 		Input.parse_input_event(ev)
+		# Buffered input is flushed once per process frame: at low frame rates
+		# several physics steps can pass before the event is delivered.
 		await get_tree().physics_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 
 func _keys_of(action: String) -> Array[Key]:

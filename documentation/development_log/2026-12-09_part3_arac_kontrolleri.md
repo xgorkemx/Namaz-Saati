@@ -83,3 +83,16 @@ durma 3,96 s / 63,9 m, geri vites 32 km/sa.
 Not: silah testindeki tabanca sürgü kilidi kontrolü, aynı anda render koşarken (CPU yükü) bir kez başarısız oldu.
 Test sabit sayıda tetik basıyordu ve yük altında bir basış kaçınca şarjör boşalmıyordu. Test artık şarjör boşalana
 kadar ateş ediyor. Silah kodunda değişiklik gerekmedi.
+
+Not 2: duman testi xvfb altında (~1 FPS) render'lı koşunca tuş tabanlı 5 kontrol başarısız oldu, headless'ta
+hepsi geçiyordu. Sebep test yardımcısıydı: tuş olayları kare başına bir kez işleniyor, yardımcı ise sadece fizik karesi
+bekliyordu. Düşük FPS'te durum, olay işlenmeden okunuyordu. Yardımcı artık her basış ve bırakıştan sonra iki işlem
+karesi bekliyor. Oyun kodunda değişiklik gerekmedi.
+
+## Windows sürümü
+`export_presets.cfg` eklendi (Windows Desktop, x86_64). Komut:
+`godot --headless --path . --export-release "Windows Desktop" build/windows/PortSolano.exe`
+→ `PortSolano.exe` (109 MB) + `PortSolano.pck` (309 MB). Godot 4.7.2 resmi export şablonları kullanıldı.
+Windows exe bu Linux konteynerde çalıştırılamadı. Paket, Linux Godot ile `--main-pack PortSolano.pck` üzerinden
+duman testine sokuldu: 38/38 geçti, yani pakette eksik sahne, script veya JSON yok. Gerçek Windows'ta ekran kartı ve
+sürücüyle çalıştırma testi yapılmadı.
