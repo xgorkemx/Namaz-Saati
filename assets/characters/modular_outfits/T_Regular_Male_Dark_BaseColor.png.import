@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c14s1loiup3u2"
-path="res://.godot/imported/T_Regular_Male_Dark_BaseColor.png-4df0fc0d34f8d32482649a886bb81e5f.ctex"
+path.s3tc="res://.godot/imported/T_Regular_Male_Dark_BaseColor.png-4df0fc0d34f8d32482649a886bb81e5f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/modular_outfits/T_Regular_Male_Dark_BaseColor.png"
-dest_files=["res://.godot/imported/T_Regular_Male_Dark_BaseColor.png-4df0fc0d34f8d32482649a886bb81e5f.ctex"]
+dest_files=["res://.godot/imported/T_Regular_Male_Dark_BaseColor.png-4df0fc0d34f8d32482649a886bb81e5f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -23,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

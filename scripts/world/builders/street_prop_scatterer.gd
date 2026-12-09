@@ -61,7 +61,7 @@ func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGe
 			while t < run.length - 4.0:
 				var p := run.point_at(t) + side * (curb + 0.55)
 				var xf := Transform3D(_facing(to_road), p)
-				MeshBatcher.spawn_instance(_lamp, xf, parent, detail_range * 1.8)
+				batcher.add_piece(_lamp, xf, "props_lamps_" + chunk.trim_prefix("props_"))
 				lamp_xforms.append(xf)
 				collision.add_box(p + Vector3.UP * 1.9, Vector3(0.22, 3.8, 0.22))
 				used.append(Vector2(t - 1.2, t + 1.2))
@@ -94,7 +94,7 @@ func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGe
 						var shrub: KitLibrary.Piece = _shrubs[rng.randi() % _shrubs.size()]
 						var sp := p + basis.x * (-0.55 + 0.55 * i) + Vector3.UP * 0.45
 						var sb := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.8, 2.6))
-						MeshBatcher.spawn_instance(shrub, Transform3D(sb, sp), parent, detail_range)
+						batcher.add_piece(shrub, Transform3D(sb, sp), chunk)
 					count["planters"] += 1
 			# Fire hydrant on the curb.
 			if rng.randf() < 0.7:
@@ -102,7 +102,7 @@ func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGe
 				if th >= 0.0:
 					var piece: KitLibrary.Piece = _hydrants[rng.randi() % _hydrants.size()]
 					var xf := Transform3D(_facing(to_road), run.point_at(th) + side * (curb + 0.5))
-					MeshBatcher.spawn_instance(piece, xf, parent, detail_range)
+					batcher.add_piece(piece, xf, chunk)
 					collision.add_piece_box(piece, xf)
 					count["hydrants"] += 1
 			# Bins near the building line.
@@ -111,7 +111,7 @@ func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGe
 				if tb >= 0.0:
 					var piece: KitLibrary.Piece = _bins[rng.randi() % _bins.size()]
 					var xf := Transform3D(_facing(to_road), run.point_at(tb) + side * (edge - 0.55))
-					MeshBatcher.spawn_instance(piece, xf, parent, detail_range)
+					batcher.add_piece(piece, xf, chunk)
 					collision.add_piece_box(piece, xf)
 					count["bins"] += 1
 			# Bench against the building line, facing the street.
@@ -119,7 +119,7 @@ func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGe
 				var tb := _free_spot(used, run.length, 2.6, rng)
 				if tb >= 0.0:
 					var xf := Transform3D(_facing(to_road), run.point_at(tb) + side * (edge - 0.75))
-					MeshBatcher.spawn_instance(_bench, xf, parent, detail_range)
+					batcher.add_piece(_bench, xf, chunk)
 					collision.add_piece_box(_bench, xf)
 					count["benches"] += 1
 			# Gutter drains and manholes (flush with the asphalt).

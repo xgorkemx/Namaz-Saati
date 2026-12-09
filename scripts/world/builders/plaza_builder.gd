@@ -71,7 +71,7 @@ func build(ctx: RegionBuildContext, cell: BlockPlanner.Cell) -> void:
 	for q: Vector2 in [r.position + Vector2(2.5, 2.5), Vector2(r.end.x - 2.5, r.position.y + 2.5), r.end - Vector2(2.5, 2.5), Vector2(r.position.x + 2.5, r.end.y - 2.5)]:
 		var p := Vector3(q.x, 0, q.y)
 		var to_c := (c3 - p).normalized()
-		MeshBatcher.spawn_instance(lamp, Transform3D(Basis(Vector3.UP, atan2(to_c.x, to_c.z)), p), ctx.props_root, 240.0)
+		ctx.prop_batch.add_piece(lamp, Transform3D(Basis(Vector3.UP, atan2(to_c.x, to_c.z)), p), "props_lamps_" + chunk)
 		ctx.collision.add_box(p + Vector3.UP * 1.9, Vector3(0.22, 3.8, 0.22))
 		ctx.add_light(p + Vector3.UP * (lamp.aabb.end.y - 0.35), "street_lamp")
 		stats["lamps"] += 1

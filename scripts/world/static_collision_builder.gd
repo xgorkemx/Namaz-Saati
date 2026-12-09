@@ -7,6 +7,13 @@ var body: StaticBody3D
 var shape_count := 0
 var _box_cache: Dictionary = {}
 
+## Build-time profile shared by all builders (perf benchmark).
+static var profile: Dictionary = {}
+
+
+static func reset_profile() -> void:
+	profile = {"collision_ms": 0.0, "collision_trimesh_ms": 0.0}
+
 
 func _init(parent: Node3D, body_name := "Collision", layer := PhysicsLayers.WORLD) -> void:
 	body = StaticBody3D.new()
@@ -19,11 +26,13 @@ func _init(parent: Node3D, body_name := "Collision", layer := PhysicsLayers.WORL
 func add_shape(shape: Shape3D, xform: Transform3D) -> void:
 	if shape == null:
 		return
+	var t0 := Time.get_ticks_usec()
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	cs.transform = xform
 	body.add_child(cs)
 	shape_count += 1
+	profile["collision_ms"] = profile.get("collision_ms", 0.0) + (Time.get_ticks_usec() - t0) / 1000.0
 
 
 func add_box(center: Vector3, size: Vector3, basis := Basis.IDENTITY) -> void:
@@ -43,4 +52,7 @@ func add_piece_box(piece: KitLibrary.Piece, xform: Transform3D, shrink := 0.0) -
 
 
 func add_piece_trimesh(piece: KitLibrary.Piece, xform: Transform3D) -> void:
-	add_shape(piece.get_collision_shape(), xform)
+	var t0 := Time.get_ticks_usec()
+	var shape := piece.get_collision_shape()
+	profile["collision_trimesh_ms"] = profile.get("collision_trimesh_ms", 0.0) + (Time.get_ticks_usec() - t0) / 1000.0
+	add_shape(shape, xform)

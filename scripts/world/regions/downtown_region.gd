@@ -83,10 +83,14 @@ func _build() -> void:
 
 	# 7) Batching.
 	var detail_range: float = data.get("props", {}).get("detail_visibility_range", 140.0)
-	ctx.street_batch.build(ctx.streets_root)
-	ctx.building_batch.build(ctx.buildings_root)
+	# Flat road / sidewalk / paint geometry casts no useful shadow.
+	ctx.street_batch.build(ctx.streets_root, {"streets_markings": 220.0}, false)
+	# Facades cast no shadows themselves; one shadow-only box per building
+	# volume (a single MultiMesh) replaces thousands of shadow draw calls.
+	ctx.building_batch.build(ctx.buildings_root, {}, false)
+	_build_shadow_proxies(factory.gen.shadow_boxes)
 	ctx.prop_batch.build(ctx.props_root, {"props_": detail_range, "props_bollards": detail_range, "props_barriers": 400.0,
-		"props_signals": 260.0, "props_cars": 220.0})
+		"props_signals": 260.0, "props_cars": 220.0, "props_lamps": 250.0, "props_lot": 220.0})
 	ctx.vegetation_batch.build(ctx.vegetation_root, {"veg_": 280.0, "park_": 320.0, "plaza_": 320.0})
 
 	# 8) Lighting (consumes ctx.light_points registered by the builders above).
@@ -131,6 +135,22 @@ func _add_cell_ground(cell: BlockPlanner.Cell, parent: Node3D, mat: Material, co
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	collision.add_box(Vector3(mi.position.x, -0.5, mi.position.z), Vector3(cell.rect.size.x, 1.0, cell.rect.size.y))
+
+
+func _build_shadow_proxies(boxes: Array[Transform3D]) -> void:
+	if boxes.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = boxes.size()
+	for i in boxes.size():
+		mm.set_instance_transform(i, boxes[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "BuildingShadowProxies"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	ctx.buildings_root.add_child(mmi)
 
 
 func _child(n: String) -> Node3D:

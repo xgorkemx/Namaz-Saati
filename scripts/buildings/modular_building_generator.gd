@@ -14,6 +14,9 @@ var batcher: MeshBatcher
 var collision: StaticCollisionBuilder
 var occluder_parent: Node3D
 var stats := {"buildings": 0, "modules": 0, "prebuilt": 0}
+## Solid volumes of every building [Transform3D of a unit box] — used as
+## shadow-only proxies (facade modules themselves cast no shadows).
+var shadow_boxes: Array[Transform3D] = []
 
 var _ac: KitLibrary.Piece
 var _roof: KitLibrary.Piece
@@ -37,7 +40,7 @@ func _init(p_batcher: MeshBatcher, p_collision: StaticCollisionBuilder, p_occlud
 ## palette re-tints the kit materials (BuildingPalette).
 func generate(id: String, rect: Rect2, front: int, street_sides: Array[int], floors: int, style_id: String, rng: RandomNumberGenerator, base_floor := 0, palette := "") -> Dictionary:
 	var style: Dictionary = BuildingStyles.STYLES[style_id]
-	var chunk := "bld_" + id
+	var chunk := chunk_for(id)
 	_palette = palette
 	_base = base_floor
 	var height := (floors + base_floor) * STOREY
@@ -51,6 +54,15 @@ func generate(id: String, rect: Rect2, front: int, street_sides: Array[int], flo
 	_base = 0
 	_palette = ""
 	return {"id": id, "style": style_id, "floors": floors + base_floor, "height": height, "rect": rect, "palette": palette}
+
+
+## Buildings batch per city block (lot ids start with "c<ix>_<iz>_"): one
+## MultiMesh per module type per block instead of per building — far fewer
+## draw calls; culling granularity stays at block size (~54 m).
+static func chunk_for(id: String) -> String:
+	if id.begins_with("c") and id.get_slice_count("_") >= 3:
+		return "bld_%s_%s" % [id.get_slice("_", 0), id.get_slice("_", 1)]
+	return "bld_" + id
 
 
 func _p(piece_name: String) -> KitLibrary.Piece:
@@ -67,12 +79,13 @@ func place_prebuilt(id: String, piece_name: String, rect: Rect2, front: int) -> 
 	var front_center := _side_center(rect, front)
 	var origin := front_center - basis.x * float(info["center_x"]) - n * float(info["front_z"])
 	var xf := Transform3D(basis, origin)
-	batcher.add_piece(piece, xf, "bld_" + id)
+	batcher.add_piece(piece, xf, chunk_for(id))
 	# Solid volume behind the facade line (stoop stays walkable).
 	var box := piece.aabb
 	var depth := -box.position.z
 	var local_center := Vector3(box.get_center().x, box.size.y * 0.5, -depth * 0.5)
 	collision.add_box(xf * local_center, Vector3(box.size.x, box.size.y, depth), basis)
+	shadow_boxes.append(Transform3D(basis.scaled(Vector3(box.size.x, box.size.y, depth)), xf * local_center))
 	_add_occluder(xf * local_center, Vector3(box.size.x - 1.0, box.size.y - 1.0, depth - 1.0), basis)
 	stats["prebuilt"] += 1
 	return {"id": id, "style": piece_name, "height": box.size.y, "rect": rect}
@@ -202,6 +215,7 @@ func _add_solid(rect: Rect2, height: float, base_y := 0.0) -> void:
 	var h := height - base_y
 	var c := Vector3(rect.get_center().x, base_y + h * 0.5, rect.get_center().y)
 	collision.add_box(c, Vector3(rect.size.x + 0.1, h, rect.size.y + 0.1))
+	shadow_boxes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(rect.size.x, h + 0.4, rect.size.y)), c + Vector3.UP * 0.2))
 	_add_occluder(c, Vector3(rect.size.x - 1.2, h - 0.6, rect.size.y - 1.2), Basis.IDENTITY)
 
 
