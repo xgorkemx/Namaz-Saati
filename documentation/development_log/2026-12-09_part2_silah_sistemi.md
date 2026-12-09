@@ -106,9 +106,14 @@ entegre edildi ve testlerle doğrulandı. Eksik kalan stres testleri ve görsel 
 - **NPC testi:** vurulan NPC kaçtığı için kafa atışı gövdeye geliyordu. Testte NPC hareketi durduruluyor.
 - **İlk performans ölçümü:** atış sırasında işlem süresi 13 ms görünüyordu. Ölçüm silah çekildikten hemen sonra
   başladığı için ilk mesh / ses yükleme ısınmasını kapsıyordu. Isınmadan sonra fark yok (aşağıda).
+- **Düşük FPS'te silahın ters dönmesi:** ekran görüntülerinde tüfek nişan yerine sola dönük görünüyordu. Headless'ta
+  `--fixed-fps 10/3/1` ile yeniden üretildi: geri tepme ve sallanma yayları kare başına sabit 2 alt adımla entegre
+  ediliyordu. Uzun karelerde (≥ 0,1 s) bu entegrasyon ıraksıyor ve silah dönüyordu, yani oyundaki takılmalarda da
+  görülebilirdi. Çözüm: yaylar sabit 1/240 s alt adımlarla entegre ediliyor, delta 0,1 s ile sınırlı. 60 / 10 / 3 / 1 FPS'te
+  namlu artık aynı yöne bakıyor. Regresyon kontrolü `x_low_fps_spring_stability` eklendi.
 
 ## Test sonuçları (headless, gerçek ana sahne)
-`godot --headless --path . -- --weapontest --no-mouse-capture` → **16/16 PASS**
+`godot --headless --path . -- --weapontest --no-mouse-capture` → **17/17 PASS**
 
 | # | Kontrol | Sonuç |
 |---|---|---|
@@ -122,7 +127,7 @@ entegre edildi ve testlerle doğrulandı. Eksik kalan stres testleri ve görsel 
 | 8 | Değiştirme | tabanca → tüfek "switching" durumundan geçerek |
 | 9 | NPC hasarı | gövde 100 → 68, kafa vuruşu (headshot işareti), öldürme |
 | 10 | Kamera / nişangâh hizası | namludan çıkan mermi nişangâh noktasına 0,000 m, ekranda 0,0 px |
-| + | Pompalı pompa ve fişek fişek doldurma, keskin nişancı dürbünü + sürgü + fiziksel mermi, tabanca sürgü kilidi + otomatik doldurma, kılıfa koyma | PASS |
+| + | Pompalı pompa ve fişek fişek doldurma, keskin nişancı dürbünü + sürgü + fiziksel mermi, tabanca sürgü kilidi + otomatik doldurma, düşük FPS'te yay kararlılığı, kılıfa koyma | PASS |
 
 Diğer testler: duman testi 21/21, NPC hasar testi 47/47, şehir QA 0 hata.
 
