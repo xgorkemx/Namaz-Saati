@@ -33,6 +33,7 @@ enum State { ON_FOOT, ENTERING_VEHICLE, DRIVING, EXITING_VEHICLE }
 @export var punch_reach := 1.1
 @export var punch_impulse := 5.0
 @export var vehicle_interact_radius := 3.2
+@export var aim_walk_speed := 2.1
 
 @onready var model: Node3D = $Model
 @onready var animator: CharacterAnimator = $CharacterAnimator
@@ -40,6 +41,10 @@ enum State { ON_FOOT, ENTERING_VEHICLE, DRIVING, EXITING_VEHICLE }
 
 var state := State.ON_FOOT
 var camera: Node3D # set by main; provides get_yaw()
+## CombatController (set by it in setup); null = no weapon system.
+var combat: Node
+## Optional player health (bullets route through apply_damage).
+var health: HealthComponent
 var current_vehicle: Node3D
 var crouching := false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -80,7 +85,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("crouch"):
 			_set_crouch(not crouching)
 		elif event.is_action_pressed("attack"):
-			_punch()
+			if combat == null or not combat.is_armed():
+				_punch()
 		elif event.is_action_pressed("interact"):
 			var v := _nearest_vehicle()
 			if v:
@@ -99,15 +105,22 @@ func _on_foot(delta: float) -> void:
 	if strength > 0.0:
 		wish = wish.normalized()
 
+	var strafing: bool = combat != null and combat.wants_strafe()
 	var target_speed := jog_speed
 	if crouching:
 		target_speed = crouch_speed
-	elif Input.is_action_pressed("sprint"):
+	elif Input.is_action_pressed("sprint") and not (combat != null and combat.blocks_sprint()):
 		target_speed = sprint_speed
 	elif Input.is_action_pressed("walk"):
 		target_speed = walk_speed
 	if animator.is_attacking():
 		target_speed = minf(target_speed, walk_speed)
+	if combat != null and combat.is_armed():
+		if combat.aim_weight > 0.5:
+			target_speed = minf(target_speed, aim_walk_speed)
+		elif strafing:
+			target_speed = minf(target_speed, jog_speed * 0.85)
+		target_speed *= combat.move_speed_scale()
 	target_speed *= strength
 
 	var on_floor := is_on_floor()
@@ -132,7 +145,22 @@ func _on_foot(delta: float) -> void:
 		floor_snap_length = 0.0
 		on_floor = false
 
-	if strength > 0.05:
+	var loco_sign := 1.0
+	if strafing:
+		# Upper body faces the aim; legs turn toward the movement within
+		# limits (the spine twist covers the rest) and walk backwards when
+		# moving away from the aim.
+		var aim_yaw := yaw + PI
+		var face := aim_yaw
+		if strength > 0.05:
+			var rel := wrapf(atan2(wish.x, wish.z) - aim_yaw, -PI, PI)
+			if absf(rel) <= deg_to_rad(105.0):
+				face = aim_yaw + clampf(rel, -deg_to_rad(70.0), deg_to_rad(70.0))
+			else:
+				loco_sign = -1.0
+				face = aim_yaw + clampf(rel - signf(rel) * PI, -deg_to_rad(55.0), deg_to_rad(55.0))
+		model.rotation.y = lerp_angle(model.rotation.y, face, 1.0 - exp(-turn_speed * 1.4 * delta))
+	elif strength > 0.05:
 		var face_yaw := atan2(wish.x, wish.z)
 		model.rotation.y = lerp_angle(model.rotation.y, face_yaw, 1.0 - exp(-turn_speed * delta))
 
@@ -149,7 +177,7 @@ func _on_foot(delta: float) -> void:
 	if not is_on_floor() and _air_time > 0.18:
 		animator.set_airborne()
 	else:
-		animator.set_locomotion(Vector2(velocity.x, velocity.z).length(), crouching)
+		animator.set_locomotion(Vector2(velocity.x, velocity.z).length() * loco_sign, crouching)
 
 	_attack_cooldown -= delta
 	_update_hint()
@@ -245,6 +273,8 @@ func _update_hint() -> void:
 func enter_vehicle(v: Node3D) -> void:
 	if state != State.ON_FOOT:
 		return
+	if combat != null and combat.is_armed():
+		combat.force_unarm()
 	_set_crouch(false)
 	current_vehicle = v
 	state = State.ENTERING_VEHICLE
@@ -304,6 +334,14 @@ func _follow_seat() -> void:
 	global_position = seat.origin
 	rotation = Vector3.ZERO
 	model.global_basis = seat.basis
+
+
+## Bullets / melee hitting the player (through its hitbox or directly).
+func apply_damage(info: DamageInfo) -> void:
+	if health:
+		health.apply_damage(info)
+	if combat:
+		combat.on_player_hit(info)
 
 
 func is_driving() -> bool:

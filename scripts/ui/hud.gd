@@ -149,7 +149,14 @@ func _build_help(root: Control) -> void:
   Alt ...................... Yürü
   Space / X ................ Zıpla
   C / Ctrl / B ............. Çömel
-  Sol tık / RT ............. Yumruk
+  Sol tık / RT ............. Ateş (silahsızken yumruk)
+SİLAH
+  Sağ tık / LT ............. Nişan al (dürbünlü tüfekte dürbün)
+  R / RB ................... Şarjör değiştir
+  Tab / LB (basılı) ........ Silah çarkı (fareyle seç, bırak)
+  1-5 ...................... Kategori: tabanca, makineli, tüfek, pompalı, keskin
+  ` / 0 / D-pad aşağı ...... Silahı kılıfına koy
+  X / D-pad sol ............ Omuz değiştir,  B: Atış modu
   F / E / Y ................ Araca bin / in
   Fare / Sağ çubuk ......... Kamera,  Tekerlek: yakınlaştır
   V ........................ Arkaya bak

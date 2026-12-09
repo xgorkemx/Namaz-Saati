@@ -71,17 +71,22 @@ func _build_tree(model: Node) -> AnimationNodeBlendTree:
 	var sm := AnimationNodeStateMachine.new()
 
 	var loco := AnimationNodeBlendSpace1D.new()
-	loco.min_space = 0.0
+	loco.min_space = -4.5
 	loco.max_space = 7.0
 	for clip: String in LOCO_POINTS:
 		loco.add_blend_point(_anim(clip), LOCO_POINTS[clip], -1, clip)
+	# Negative speeds = walking backwards while aiming (clips played reversed).
+	loco.add_blend_point(_anim("Walk", true), -1.5, -1, "Walk_Back")
+	loco.add_blend_point(_anim("Jog_Fwd", true), -4.2, -1, "Jog_Back")
 	loco.sync = true
 	sm.add_node("Locomotion", loco, Vector2(0, 0))
 
 	var crouch := AnimationNodeBlendSpace1D.new()
+	crouch.min_space = -1.4
 	crouch.max_space = 1.4
 	for clip: String in CROUCH_POINTS:
 		crouch.add_blend_point(_anim(clip), CROUCH_POINTS[clip], -1, clip)
+	crouch.add_blend_point(_anim("Crouch_Fwd", true), -1.4, -1, "Crouch_Back")
 	sm.add_node("Crouch", crouch, Vector2(0, 150))
 
 	sm.add_node("Fall", _anim("Jump"), Vector2(200, 0))
@@ -169,17 +174,20 @@ static func _is_descendant(skel: Skeleton3D, bone: int, ancestor: int) -> bool:
 	return false
 
 
-func _anim(clip: String) -> AnimationNodeAnimation:
+func _anim(clip: String, backward := false) -> AnimationNodeAnimation:
 	var n := AnimationNodeAnimation.new()
 	n.animation = "%s/%s" % [LIB, clip]
+	if backward:
+		n.play_mode = AnimationNodeAnimation.PLAY_MODE_BACKWARD
 	return n
 
 
 # --- Public API -------------------------------------------------------------
 
+## `speed` is signed: negative plays the locomotion backwards (aim strafing).
 func set_locomotion(speed: float, crouching: bool) -> void:
 	tree.set("parameters/sm/Locomotion/blend_position", speed)
-	tree.set("parameters/sm/Crouch/blend_position", minf(speed, 1.4))
+	tree.set("parameters/sm/Crouch/blend_position", clampf(speed, -1.4, 1.4))
 	if _state in ["Locomotion", "Crouch", "Land"]:
 		var want := "Crouch" if crouching else "Locomotion"
 		if _state == "Land" and speed < 0.5:

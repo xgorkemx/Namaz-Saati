@@ -51,3 +51,28 @@ Quaternius paketlerinin (kıyafet paketi dahil) orijinal lisans metinleri bu kla
 - **Quaternius Ultimate Modular Men Pack** (CC0, modern kıyafetler: günlük, takım elbise, işçi): https://quaternius.com/packs/ultimatemodularcharacters.html
   Paket yalnızca Google Drive'dan veriliyor ve indirme "Quota exceeded" hatası verdi. Bu yüzden şimdilik fantastik kıyafet paketi yeniden renklendirilerek kullanıldı.
   Drive erişimi açıldığında modern kıyafetlere geçilecek.
+
+## PART 2 — Silah sistemi asset'leri
+
+| Asset | Kaynak | Yazar | Lisans | Proje yolu | Not |
+|---|---|---|---|---|---|
+| Ultimate Gun Pack (12 silah + susturucu) | https://opengameart.org/content/low-poly-guns-pack (itch: https://quaternius.itch.io/50-lowpoly-guns) | Quaternius | CC0 1.0 | `assets/weapons/quaternius_guns/` | FBX. Zip içinde lisans dosyası yok; lisans kaynak sayfasında CC0 olarak belirtiliyor (`quaternius_ultimate_gun_pack_LICENSE.txt`). Modeller gerçek ölçeğe getiriliyor, şarjör / sürgü / pompa / mekanizma parçaları bağlı mesh adalarına göre ayrılıp ayrı animasyonlu parça yapılıyor (`WeaponModelBuilder`). Düz renkli malzemeler PBR metal / polimer / ahşap ile değiştiriliyor (`WeaponMaterials`). |
+| Blue Metal Plate (silah çeliği pürüzlülük + normal) | https://polyhaven.com/a/blue_metal_plate | Rob Tuytel | CC0 1.0 | `assets/textures/polyhaven/blue_metal_plate/` | 1k JPG, triplanar |
+| Lacquered Cherry Wood (ahşap kundak) | https://polyhaven.com/a/lacquered_cherry_wood | Jenelle van Heerden, Rico Cilliers | CC0 1.0 | `assets/textures/polyhaven/lacquered_cherry_wood/` | 1k JPG, triplanar + clearcoat |
+| The Free Firearm Sound Library (11 yakın + 5 uzak atış sesi) | https://opengameart.org/content/the-free-firearm-sound-library | Prepared SFX Library | CC0 1.0 | `assets/audio/weapons/shot_*.ogg`, `dist_*.ogg` | 96 kHz saha kayıtları; işleme ayrıntıları `assets/audio/weapons/SOURCES.md` |
+| Gun Reload Sounds (şarjör, kurma, pompa) | https://opengameart.org/content/gun-reload-sounds | OpenGameArt yükleyicisi | CC0 1.0 | `assets/audio/weapons/mag_*.ogg`, `charging_handle.ogg`, `shotgun_pump.ogg` … | Kesilip normalize edildi (`SOURCES.md`) |
+
+Koddan üretilenler (harici asset değil): susturuculu tabanca sesi (kayıttan türetildi), kovan / mermi
+vızıltısı / isabet sesleri (numpy sentezi, CC0 olarak projeye bağışlandı), namlu alevi, duman, iz mermisi,
+kovan modelleri, mermi deliği decal'ları (`WeaponFX`, prosedürel), şarjör olarak ayrı ada içermeyen
+tabancaların kutu şarjörü, tüm silah animasyonları (kod ile yazılmış klipler + IK, `WeaponAnimLibrary`).
+
+### PART 2 — Denenip kullanılmayanlar
+- **UAL2 (Universal Animation Library 2):** indirildi; silah animasyonu içermiyor, repodan çıkarıldı.
+  UAL1'deki `Pistol_*` klipleri tek elli ve tek kategoriye özgü olduğu için kullanılmadı; bunun yerine
+  her kategori için kodla yazılmış klipler + iki kemikli IK + parmak pozları kullanıldı.
+- **KayKit Character Animations:** chibi oranlı iskelet, bizim karakterle uyumsuz.
+- **OGA "gunshot-sounds":** sayfada CC0 yazıyor ama paketin içindeki lisans CC-BY 3.0 — çelişkili olduğu için kullanılmadı.
+- **Mixamo:** Adobe girişi gerektiriyor, otomatik indirilemedi. **Sketchfab:** indirme için hesap/API anahtarı gerekiyor.
+- **Freesound:** API anahtarı gerekiyor; yerine CC0 OpenGameArt kütüphaneleri kullanıldı.
+- **Kenney:** incelenen CC0 paketlerinde gerçekçi ateşli silah modeli bulunamadı (silah içerenler stilize/bilim-kurgu).

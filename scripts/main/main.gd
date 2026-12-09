@@ -16,6 +16,12 @@ var player: PlayerController
 var camera_rig: ThirdPersonCamera
 var hud: HUD
 var vehicles: Array[VehicleController] = []
+var inventory: WeaponInventory
+var combat: CombatController
+var combat_hud: CombatHUD
+var weapon_fx: WeaponFX
+var weapon_audio: WeaponAudio
+var npcs: Array[NpcCharacter] = []
 
 
 func _ready() -> void:
@@ -58,6 +64,8 @@ func _ready() -> void:
 	camera_rig.yaw = player.model.rotation.y + PI
 	player.camera = camera_rig
 
+	_setup_combat()
+
 	player.vehicle_entered.connect(_on_vehicle_entered)
 	player.vehicle_exited.connect(_on_vehicle_exited)
 	player.interaction_hint_changed.connect(hud.set_hint)
@@ -68,6 +76,53 @@ func _ready() -> void:
 		var t: Node = load("res://scripts/tests/gameplay_smoke_test.gd").new()
 		t.name = "GameplaySmokeTest"
 		add_child(t)
+	if GameSettings.has_cli_flag("--weapontest"):
+		var wt: Node = load("res://scripts/tests/weapon_system_test.gd").new()
+		wt.name = "WeaponSystemTest"
+		add_child(wt)
+
+
+## Part 2 weapon system: inventory (all weapons owned for now), effects,
+## audio, the combat controller on the player and the combat HUD; plus a
+## group of pedestrians near the start to test damage on.
+func _setup_combat() -> void:
+	WeaponAudio.ensure_buses()
+	inventory = WeaponInventory.new()
+	inventory.name = "WeaponInventory"
+	add_child(inventory)
+	if inventory.owned_ids().is_empty():
+		inventory.give_all()
+	weapon_fx = WeaponFX.new()
+	weapon_fx.name = "WeaponFX"
+	world_root.add_child(weapon_fx)
+	weapon_audio = WeaponAudio.new()
+	weapon_audio.name = "WeaponAudio"
+	world_root.add_child(weapon_audio)
+	weapon_fx.audio = weapon_audio
+	var health := HealthComponent.new()
+	health.name = "Health"
+	health.invulnerable = true # no enemies shoot back yet (Part 3)
+	player.add_child(health)
+	player.health = health
+	combat = CombatController.new()
+	combat.name = "CombatController"
+	combat.process_mode = Node.PROCESS_MODE_PAUSABLE
+	world_root.add_child(combat)
+	combat.setup(player, camera_rig, inventory, weapon_fx, weapon_audio)
+	combat_hud = CombatHUD.new()
+	add_child(combat_hud)
+	combat_hud.bind(combat, camera_rig.camera)
+	combat.wheel = combat_hud.weapon_wheel
+	if not GameSettings.has_cli_flag("--no-npcs"):
+		_spawn_npcs.call_deferred()
+
+
+func _spawn_npcs() -> void:
+	# Colliders built this frame need a physics step before shape queries.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var c := player.global_position + player.model.global_basis.z * 10.0
+	npcs = NpcSpawner.spawn_group(world_root, c, 6, 9.0, 4242)
 
 
 ## Props are scattered procedurally, so a data-defined spawn can land on a
@@ -135,6 +190,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_paused(not get_tree().paused)
 	elif event.is_action_pressed("toggle_help"):
 		hud.toggle_help()
+	elif event.is_action_pressed("weapon_wheel") and combat_hud and not player.is_driving():
+		combat_hud.weapon_wheel.open()
+	elif event.is_action_released("weapon_wheel") and combat_hud:
+		combat_hud.weapon_wheel.close()
 	elif event.is_action_pressed("toggle_debug"):
 		hud.toggle_debug()
 	elif event.is_action_pressed("quick_save"):

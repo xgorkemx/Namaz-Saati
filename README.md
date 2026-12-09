@@ -25,7 +25,13 @@ haritası, markası, müziği veya varlığı kullanılmaz.
 | Sprint / Yürü | Shift / Alt | A |
 | Zıpla | Space | X |
 | Çömel | C veya Ctrl | B |
-| Yumruk | Sol tık | RT |
+| Ateş et (silahsızken yumruk) | Sol tık | RT |
+| Nişan al / dürbün | Sağ tık | LT |
+| Şarjör değiştir | R | RB |
+| Silah çarkı (basılı tut, fareyle seç, bırak) | Tab | LB |
+| Kategori seç (tabanca, hafif makineli, tüfek, pompalı, keskin nişancı) | 1 – 5 | D-pad sağ: sıradaki |
+| Silahı kılıfa koy | ` veya 0 | D-pad aşağı |
+| Omuz değiştir / atış modu | X / B | D-pad sol |
 | Araca bin / in | F veya E | Y |
 | Kamera / zoom / arkaya bak | Fare / tekerlek / V | Sağ çubuk |
 
@@ -102,6 +108,36 @@ Ekran görüntüleri: `documentation/screenshots/phase2/` (gündüz ve gece).
   - Cepheler yerine bina başına tek gölge kutusu var.
   - Yollar gölge düşürmüyor.
 
+## PART 2 — Silah sistemi ve savaş animasyonları
+
+* **12 silah, 5 kategori** (`data/weapons/*.tres`, her biri ayrı model, ses ve istatistik):
+  P-9 Servis, Kartal .50 ağır tabanca, Gölge-9 susturuculu · Vespa MK hafif makineli, Kobra-K kompakt ·
+  Karakurt-47, Atmaca TR-5 taktik, Liman M4K karabina · Bekçi-12 pompalı, Doğan yarı otomatik av tüfeği ·
+  Sahil L-30 sürgülü keskin nişancı, Avcı DMR dürbünlü tüfek. Yeni silah = yeni `.tres` (kod gerekmez).
+* **Modeller:** CC0 Quaternius silahları gerçek ölçekte; şarjör, sürgü, pompa, kurma kolu ve sürgü mekanizması ayrı
+  hareketli parçalar. Düz renkli kutu görünümü yerine PBR çelik (Poly Haven metal doku), noktalı polimer ve
+  vernikli ahşap malzemeler.
+* **Animasyon:** silah her karede karakterin *o anki* animasyonlu omuzlarına göre konumlanır. Her iki kol
+  `TwoBoneIK3D` ile silaha çözülür, el yönü ve parmak kavrayışı `HandPoseModifier` ile, gövde ve baş nişan yönüne
+  `AimSpineModifier` ile döner. Kategoriye özel klipler `AnimationPlayer` ile oynatılır (`WeaponAnimLibrary`):
+  çekme (bacak / göğüs / sırt kılıfından), kılıfa koyma, şarjörlü ve boş şarjörlü doldurma (tabancada şarjör düşer,
+  sürgü açık kalır; tüfekte kurma kolu çekilir), pompalıda tek tek fişek doldurma ve pompa, keskin nişancıda
+  sürgü çekme. Ayrıca bekleme (hazır), nişan, nişanlı yürüme/koşma (yan ve geri adım; geri yürüyüşte
+  animasyon ters oynar), çömelerek nişan/yürüme, silahla koşu duruşu, isabet tepkisi ve silah değiştirme.
+  Klipler kategoriye göre seçilir, aynı anda tek klip çalışır; istekler kuyruğa alınır ya da reddedilir.
+* **Nişan:** GTA tarzı sağ omuz kamerası (X ile omuz değişir), nişan alınca yakınlaşma ve FOV. Namlu her karede
+  kamera merkez ışınının vurduğu noktaya döner. Mermi namludan çıkar ve nişangâhın gösterdiği yere gider; arada
+  engel varsa nişangâhta engel işareti çıkar. Kalçadan ateşte silah önce kalkar (savaş duruşu).
+* **Geri tepme:** silaha özgü kamera tepmesi ve doğal geri dönüş; silah modelinde yay tabanlı tepme (geri itme,
+  namlu kalkması); omuz ve gövde tepkisi. Sürekli ateşte artan tepme ve sapma (bloom).
+* **Atış:** RayCast hitscan, pompalıda saçma, keskin nişancıda yerçekimli fiziksel mermi, ince yüzeylerden delip
+  geçme, mesafeye göre hasar düşüşü. Kafa / gövde / uzuv hasar çarpanları, NPC'lerde isabet tepkisi, ölüm ve
+  kaçma. Namlu alevi, duman, iz mermisi, kovan, yüzeye göre isabet efekti ve mermi deliği. Yakın ve uzak atış
+  sesleri, mekanik sesler ve ortam yankısı.
+* **Arayüz:** nişangâh (sapma ile açılır, isabet ve öldürme işareti), mühimmat paneli, dürbün görünümü ve 6 dilimli
+  silah çarkı. Çarkta silahın üzerine gelince istatistik kartı açılır: ad, kategori, hasar, şarjör, toplam
+  mühimmat, atış modu, doldurma süresi, atış hızı, geri tepme, nişan hassasiyeti, etkili menzil.
+
 ## Mimari
 
 ```
@@ -121,7 +157,13 @@ scripts/environment/         EnvironmentController (gün/gece), CityLightingBuil
 scripts/player/              PlayerController, CharacterAnimator, CharacterAppearance
 scripts/camera/              ThirdPersonCamera
 scripts/vehicles/            VehicleController, VehicleSpec
-scripts/ui/                  HUD (Türkçe)
+scripts/ui/                  HUD (Türkçe); ui/combat/ nişangâh, silah çarkı, mühimmat, dürbün
+scripts/combat/              WeaponData, WeaponRegistry, WeaponInventory, WeaponModelBuilder, WeaponMaterials,
+                             CombatController, Ballistics, BallisticProjectile, DamageInfo, HealthComponent, Hitbox
+scripts/combat/rig/          WeaponRig, WeaponAnimLibrary, AimSpine/WeaponPose/HandPose SkeletonModifier3D'leri
+scripts/combat/fx|audio/     WeaponFX (havuzlu efektler), WeaponAudio (3B ses, yankı)
+scripts/npc/                 NpcCharacter (vuruş bölgeleri, tepki, kaçma, ölüm), NpcSpawner
+data/weapons/                Silah tanımları (.tres)
 scripts/tests/               Otomatik oynanış testi, araç sürüş testi, şehir önizleme
 documentation/               Asset lisansları, geliştirme günlüğü
 ```
@@ -154,6 +196,11 @@ Açılan komşu kenardaki sınır duvarı (`BoundaryBuilder.open_edges_for`) ve 
 ```bash
 # Otomatik oynanış testi (gerçek ana sahne, simüle girdi; 21 kontrol). Başarılıysa çıkış kodu 0:
 godot --headless --path . -- --autotest --no-mouse-capture
+# Silah sistemi testi (çekme, konum, nişan, ateş, tepme, doldurma, geçişler, değiştirme, NPC hasarı,
+# kamera-nişangâh hizası + pompa, sürgü, dürbün, sürgü kilidi). Başarılıysa çıkış kodu 0:
+godot --headless --path . -- --weapontest --no-mouse-capture --no-npcs
+# NPC hasar testi (vuruş bölgeleri, çarpanlar, ölüm, yeniden doğma):
+godot --headless --path . res://scenes/tests/npc_damage_test.tscn
 # Ekran görüntüleriyle:
 godot --path . -- --autotest --no-mouse-capture --shots=/tmp/shots
 # Araç sürüş testi (sürüş yüksekliği, 0-100, fren mesafesi, geri vites):

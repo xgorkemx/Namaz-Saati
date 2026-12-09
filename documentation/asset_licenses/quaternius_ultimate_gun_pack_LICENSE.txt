@@ -1,0 +1,18 @@
+Ultimate Gun Pack / "Low Poly Guns Pack" by Quaternius
+------------------------------------------------------
+Source (download used): https://opengameart.org/content/low-poly-guns-pack
+                        (file: ultimate_gun_pack_by_quaternius.zip)
+Author page:            https://quaternius.itch.io/50-lowpoly-guns
+Uploader:               Quaternius (https://opengameart.org/content/all-cc0-uploader-quaternius)
+
+License: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Note: the downloaded zip itself contains no license text file. The license
+above is the one stated on the OpenGameArt page (License(s): CC0) and on the
+author's itch.io page, where all of Quaternius' packs are released as CC0.
+
+Files used in this project (assets/weapons/quaternius_guns/):
+  Pistol_1, Pistol_3, Pistol_5, SubmachineGun_2, SubmachineGun_4,
+  AssaultRifle_5, AssaultRifle2_2, AssaultRifle2_4, Shotgun_1, Shotgun_4,
+  SniperRifle_3, SniperRifle_4, accessories/Silencer_Short  (FBX)

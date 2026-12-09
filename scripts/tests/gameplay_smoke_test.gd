@@ -109,7 +109,10 @@ func _run() -> void:
 
 	# Punch.
 	await _tap("attack")
-	await _wait(0.1)
+	# The AnimationTree applies the request on its next idle step; at low
+	# frame rates several physics frames can pass before that happens.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_check("punch_animation", p.animator.is_attacking())
 	await _wait(0.6)
 
