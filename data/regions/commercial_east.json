@@ -1,0 +1,105 @@
+{
+ "id": "commercial_east",
+ "seed": 27731,
+ "street": {
+  "type": "4lane",
+  "piece": "Street_4Lane",
+  "intersection_piece": "Street_4WayIntersection",
+  "half_width": 9.0,
+  "road_half_width": 6.0,
+  "segment_length": 6.0,
+  "intersection_half": 9.0
+ },
+ "grid": {
+  "lines_x": [
+   144,
+   216,
+   288,
+   360
+  ],
+  "line_classes_x": [
+   "avenue",
+   "street",
+   "avenue",
+   "street"
+  ],
+  "lines_z": [
+   -72,
+   0,
+   72
+  ],
+  "line_classes_z": [
+   "avenue",
+   "avenue",
+   "avenue"
+  ]
+ },
+ "bounds": {
+  "min": [
+   111,
+   -111
+  ],
+  "max": [
+   399,
+   111
+  ]
+ },
+ "boundary": {
+  "wall_height": 60.0,
+  "wall_thickness": 2.0,
+  "barrier_piece": "concrete_road_barrier_02"
+ },
+ "blocks": {
+  "alley_width": 2.0,
+  "back_margin": 2.0,
+  "min_lot": 10,
+  "max_lot": 24,
+  "core_cells": [
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    2
+   ]
+  ],
+  "core_floors": [
+   6,
+   12
+  ],
+  "ring_floors": [
+   2,
+   6
+  ],
+  "core_styles": {
+   "glass_tower": 0.45,
+   "trim_classic": 0.25,
+   "brick_pale": 0.15,
+   "brick_classic": 0.15
+  },
+  "ring_styles": {
+   "brick_classic": 0.35,
+   "brick_pale": 0.25,
+   "trim_classic": 0.25,
+   "glass_tower": 0.15
+  },
+  "prebuilt_chance": 0.12
+ },
+ "props": {
+  "lamp_spacing": 18.0,
+  "hydrant_per_side": 1,
+  "trash_per_side": 2,
+  "bench_chance": 0.35,
+  "planter_chance": 0.5,
+  "manhole_chance": 0.25,
+  "detail_visibility_range": 140.0
+ },
+ "vehicle_spawns": [],
+ "zoning": {
+  "2,1": "park",
+  "3,2": "parking",
+  "1,0": "plaza"
+ },
+ "district": "commercial"
+}

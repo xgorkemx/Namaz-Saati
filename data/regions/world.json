@@ -193,12 +193,221 @@
   },
   {
    "id": "commercial_east",
-   "name": "Commercial District",
+   "name": "Doğu Çarşı — Ticaret Bölgesi",
+   "district": "commercial",
+   "enabled": true,
+   "bounds": {
+    "min": [
+     111,
+     -111
+    ],
+    "max": [
+     399,
+     111
+    ]
+   },
+   "neighbors": [
+    "downtown_core",
+    "commercial_east_outer",
+    "residential_north",
+    "beach_south"
+   ],
+   "notes": "Aşama 2 genişlemesi. Batı kenarı dt_east_* bağlantılarıyla Downtown'a açılır. Ana caddeler x=144/288 (4 şerit), ara sokaklar x=216/360 (2 şerit).",
+   "scene": "res://scenes/world/regions/commercial_east.tscn",
+   "data": "res://data/regions/commercial_east.json",
+   "connections": [
+    {
+     "id": "ce_west_0",
+     "position": [
+      111,
+      -72
+     ],
+     "direction": [
+      -1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "downtown_core"
+    },
+    {
+     "id": "ce_west_1",
+     "position": [
+      111,
+      0
+     ],
+     "direction": [
+      -1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "downtown_core"
+    },
+    {
+     "id": "ce_west_2",
+     "position": [
+      111,
+      72
+     ],
+     "direction": [
+      -1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "downtown_core"
+    },
+    {
+     "id": "ce_east_0",
+     "position": [
+      399,
+      -72
+     ],
+     "direction": [
+      1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "commercial_east_outer"
+    },
+    {
+     "id": "ce_east_1",
+     "position": [
+      399,
+      0
+     ],
+     "direction": [
+      1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "commercial_east_outer"
+    },
+    {
+     "id": "ce_east_2",
+     "position": [
+      399,
+      72
+     ],
+     "direction": [
+      1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "commercial_east_outer"
+    },
+    {
+     "id": "ce_north_0",
+     "position": [
+      144,
+      -111
+     ],
+     "direction": [
+      0,
+      -1
+     ],
+     "road": "4lane",
+     "connects_to": "residential_north"
+    },
+    {
+     "id": "ce_south_0",
+     "position": [
+      144,
+      111
+     ],
+     "direction": [
+      0,
+      1
+     ],
+     "road": "4lane",
+     "connects_to": "beach_south"
+    },
+    {
+     "id": "ce_north_1",
+     "position": [
+      216,
+      -111
+     ],
+     "direction": [
+      0,
+      -1
+     ],
+     "road": "2lane",
+     "connects_to": "residential_north"
+    },
+    {
+     "id": "ce_south_1",
+     "position": [
+      216,
+      111
+     ],
+     "direction": [
+      0,
+      1
+     ],
+     "road": "2lane",
+     "connects_to": "beach_south"
+    },
+    {
+     "id": "ce_north_2",
+     "position": [
+      288,
+      -111
+     ],
+     "direction": [
+      0,
+      -1
+     ],
+     "road": "4lane",
+     "connects_to": "residential_north"
+    },
+    {
+     "id": "ce_south_2",
+     "position": [
+      288,
+      111
+     ],
+     "direction": [
+      0,
+      1
+     ],
+     "road": "4lane",
+     "connects_to": "beach_south"
+    },
+    {
+     "id": "ce_north_3",
+     "position": [
+      360,
+      -111
+     ],
+     "direction": [
+      0,
+      -1
+     ],
+     "road": "2lane",
+     "connects_to": "residential_north"
+    },
+    {
+     "id": "ce_south_3",
+     "position": [
+      360,
+      111
+     ],
+     "direction": [
+      0,
+      1
+     ],
+     "road": "2lane",
+     "connects_to": "beach_south"
+    }
+   ]
+  },
+  {
+   "id": "commercial_east_outer",
+   "name": "Doğu Çarşı Dış Halka",
    "district": "commercial",
    "enabled": false,
    "bounds": {
     "min": [
-     111,
+     399,
      -111
     ],
     "max": [
@@ -207,10 +416,11 @@
     ]
    },
    "neighbors": [
-    "downtown_core",
+    "commercial_east",
     "luxury_hills"
    ],
-   "notes": "Planlı. Mağazalar, restoranlar, AVM. dt_east_* bağlantılarına bağlanır."
+   "connections": [],
+   "notes": "Planlı. ce_east_* bağlantılarının devamı; ileride liman/sahil yoluna bağlanır."
   },
   {
    "id": "residential_north",
