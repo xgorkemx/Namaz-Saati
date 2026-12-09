@@ -26,6 +26,12 @@ static var _cache: Dictionary = {}
 ## already PBR (BaseColor / Normal / ORM); only the glass gets a cleaner,
 ## slightly reflective look so the towers read as glass in daylight.
 static func remap(mat: Material, is_city_kit: bool) -> Material:
+	if not is_city_kit and mat.resource_name == "street_lamp_01_bulb":
+		if not _cache.has("lamp_glow"):
+			var g := ShaderMaterial.new()
+			g.shader = load("res://assets/materials/shaders/lamp_glow.gdshader")
+			_cache["lamp_glow"] = g
+		return _cache["lamp_glow"]
 	if not is_city_kit or not (mat is BaseMaterial3D):
 		return mat
 	var m := mat as BaseMaterial3D

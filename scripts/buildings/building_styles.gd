@@ -23,6 +23,8 @@ const STYLES := {
 		"corner": ["Trim_Column_Bottom", "Trim_Column_Center", "Trim_Column_Top"],
 		"window_ac_chance": 0.14,
 		"floors_bias": 0.0,
+		"awning_chance": 0.55,
+		"water_tank_chance": 0.45,
 	},
 	"brick_pale": {
 		"display": "Açık tuğla",
@@ -39,6 +41,8 @@ const STYLES := {
 		"corner": ["Trim_Column_Bottom", "Trim_Column_Center", "Trim_Column_Top"],
 		"window_ac_chance": 0.08,
 		"floors_bias": 0.0,
+		"awning_chance": 0.35,
+		"water_tank_chance": 0.3,
 	},
 	"trim_classic": {
 		"display": "Krem taş",
@@ -55,6 +59,27 @@ const STYLES := {
 		"corner": ["Trim_Column_Bottom", "Trim_Column_Center", "Trim_Column_Top"],
 		"window_ac_chance": 0.1,
 		"floors_bias": 0.1,
+		"awning_chance": 0.3,
+		"water_tank_chance": 0.25,
+	},
+	"residential": {
+		"display": "Balkonlu konut",
+		"ground_street": ["Trim_FirstFloor_Window_001", "Trim_FirstFloor_Wall"],
+		"ground_plain": "Trim_FirstFloor_Wall",
+		"door_frame": "DoorFrame_Wooden",
+		"door": "Door_1",
+		"window2": ["Trim_Window", "Brick_Window_Square_Single"],
+		"window4": [],
+		"plain2": "Trim_Plain_3",
+		"top2": "",
+		"band": "",
+		"cornice": "Cornice_Trim_Center",
+		"corner": ["Trim_Column_Bottom", "Trim_Column_Center", "Trim_Column_Top"],
+		"window_ac_chance": 0.12,
+		"floors_bias": 0.0,
+		"awning_chance": 0.15,
+		"balcony_chance": 0.85,
+		"water_tank_chance": 0.2,
 	},
 	"glass_tower": {
 		"display": "Cam kule",
@@ -71,6 +96,7 @@ const STYLES := {
 		"corner": ["Metal_Column_Bottom", "Metal_Column_Center", "Metal_Column_Top"],
 		"window_ac_chance": 0.0,
 		"floors_bias": 0.35,
+		"setback_chance": 0.65,
 	},
 }
 

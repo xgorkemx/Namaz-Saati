@@ -21,6 +21,8 @@ uniform float room_depth = 0.72;
 uniform float interior_brightness = 0.55;
 uniform float lights_on_ratio = 0.35;
 uniform float emission_strength = 0.25;
+// 0 = day, 1 = night (set by EnvironmentController): more rooms lit, brighter.
+global uniform float city_night;
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -77,10 +79,12 @@ void fragment() {
 	} else {
 		room = texture(room_c, uv).rgb;
 	}
-	float lit = step(fract(h * 13.7), lights_on_ratio);
+	float lit = step(fract(h * 13.7), mix(lights_on_ratio, 0.55, city_night));
 	float tint = mix(0.75, 1.1, fract(h * 5.3));
-	ALBEDO = room * interior_brightness * tint;
-	EMISSION = room * emission_strength * lit;
+	// Warm/cool variation between apartments at night.
+	vec3 lamp_tint = mix(vec3(1.0, 0.82, 0.6), vec3(0.85, 0.92, 1.0), step(0.7, fract(h * 3.1)));
+	ALBEDO = room * interior_brightness * tint * mix(1.0, 0.35, city_night);
+	EMISSION = room * lit * mix(emission_strength, 1.6, city_night) * mix(vec3(1.0), lamp_tint, city_night);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

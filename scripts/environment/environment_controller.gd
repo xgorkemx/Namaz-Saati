@@ -12,10 +12,16 @@ extends Node3D
 			_apply_sun()
 @export var sun_azimuth_degrees := 210.0
 @export var backdrop_size := 4000.0
+## Day/night cycle (N key): real minutes per in-game day.
+@export var cycle_enabled := false
+@export var day_length_minutes := 24.0
 
 var environment: Environment
 var sun: DirectionalLight3D
+var moon: DirectionalLight3D
 var sky_material: ProceduralSkyMaterial
+## 0 = full day, 1 = full night (mirrors the `city_night` shader global).
+var night := 0.0
 
 
 func _ready() -> void:
@@ -79,9 +85,22 @@ func _ready() -> void:
 	we.environment = environment
 	add_child(we)
 
+	moon = DirectionalLight3D.new()
+	moon.name = "Moon"
+	moon.shadow_enabled = false
+	moon.light_color = Color(0.62, 0.72, 1.0)
+	moon.light_energy = 0.0
+	moon.rotation_degrees = Vector3(-38.0, sun_azimuth_degrees + 150.0, 0.0)
+	add_child(moon)
+
 	_build_backdrop()
 	_apply_sun()
 	GameSettings.register_environment(environment, sun)
+
+
+func _process(delta: float) -> void:
+	if cycle_enabled:
+		time_of_day = fmod(time_of_day + delta * 24.0 / (day_length_minutes * 60.0), 24.0)
 
 
 ## Ground plane around the playable area so the horizon is never empty.
@@ -98,10 +117,37 @@ func _build_backdrop() -> void:
 
 
 func _apply_sun() -> void:
-	# 6:00 sunrise, 12:00 zenith-ish (max 62 deg elevation), 18:00 sunset.
-	var day_t := clampf((time_of_day - 6.0) / 12.0, 0.0, 1.0)
-	var elevation := sin(day_t * PI) * 62.0
-	sun.rotation_degrees = Vector3(-maxf(elevation, 4.0), sun_azimuth_degrees, 0.0)
-	var low := clampf(elevation / 25.0, 0.0, 1.0)
-	sun.light_color = Color(1.0, 0.72, 0.5).lerp(Color(1.0, 0.95, 0.86), low)
-	sun.light_energy = lerpf(0.5, 1.5, low)
+	# Sun altitude over the whole day: 0 deg at 6:00 / 18:00, 62 deg at noon,
+	# -62 deg at midnight.
+	var alt := sin((time_of_day - 6.0) / 24.0 * TAU) * 62.0
+	var daylight := smoothstep(-8.0, 12.0, alt)
+	night = 1.0 - smoothstep(-5.0, 7.0, alt)
+	var low := clampf(alt / 25.0, 0.0, 1.0)
+	var dusk := clampf(1.0 - absf(alt - 2.0) / 12.0, 0.0, 1.0) # golden / blue hour
+
+	sun.rotation_degrees = Vector3(-maxf(alt, 3.0), sun_azimuth_degrees, 0.0)
+	sun.light_color = Color(1.0, 0.62, 0.38).lerp(Color(1.0, 0.95, 0.86), low)
+	sun.light_energy = 1.5 * smoothstep(-2.0, 22.0, alt)
+	sun.visible = sun.light_energy > 0.01
+	sun.shadow_enabled = sun.light_energy > 0.08
+	moon.light_energy = 0.16 * night
+	moon.visible = night > 0.01
+
+	var day_top := Color(0.26, 0.47, 0.78)
+	var night_top := Color(0.012, 0.018, 0.045)
+	var day_horizon := Color(0.74, 0.8, 0.87)
+	var night_horizon := Color(0.05, 0.065, 0.11)
+	sky_material.sky_top_color = night_top.lerp(day_top, daylight)
+	sky_material.sky_horizon_color = night_horizon.lerp(day_horizon, daylight).lerp(Color(0.95, 0.55, 0.32), dusk * 0.65)
+	sky_material.ground_horizon_color = Color(0.05, 0.05, 0.06).lerp(Color(0.62, 0.66, 0.7), daylight)
+	sky_material.ground_bottom_color = Color(0.02, 0.02, 0.02).lerp(Color(0.2, 0.19, 0.18), daylight)
+	sky_material.sun_angle_max = 20.0
+
+	environment.ambient_light_energy = lerpf(0.32, 1.1, daylight)
+	environment.ambient_light_color = Color(0.36, 0.42, 0.6).lerp(Color(0.78, 0.77, 0.75), daylight)
+	environment.tonemap_exposure = lerpf(1.55, 1.12, daylight)
+	environment.fog_light_color = Color(0.05, 0.06, 0.1).lerp(Color(0.7, 0.76, 0.84), daylight).lerp(Color(0.85, 0.6, 0.45), dusk * 0.4)
+	environment.glow_intensity = lerpf(0.4, 0.95, night)
+	environment.glow_hdr_threshold = lerpf(1.2, 0.85, night)
+	RenderingServer.global_shader_parameter_set("city_night", night)
+	CityLightPool.night_level = night

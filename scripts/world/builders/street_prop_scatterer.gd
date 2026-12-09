@@ -6,6 +6,9 @@ extends RefCounted
 ## sidewalk so props never overlap each other.
 
 var stats := {}
+## Transforms of every street lamp placed (CityLightingBuilder turns them
+## into night light points).
+var lamp_xforms: Array[Transform3D] = []
 
 var _lamp: KitLibrary.Piece
 var _hydrants: Array[KitLibrary.Piece] = []
@@ -59,6 +62,7 @@ func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGe
 				var p := run.point_at(t) + side * (curb + 0.55)
 				var xf := Transform3D(_facing(to_road), p)
 				MeshBatcher.spawn_instance(_lamp, xf, parent, detail_range * 1.8)
+				lamp_xforms.append(xf)
 				collision.add_box(p + Vector3.UP * 1.9, Vector3(0.22, 3.8, 0.22))
 				used.append(Vector2(t - 1.2, t + 1.2))
 				count["lamps"] += 1

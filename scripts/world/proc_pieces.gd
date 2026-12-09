@@ -288,3 +288,37 @@ static func billboard(material: Material) -> KitLibrary.Piece:
 	var p := _piece("Billboard", parts)
 	_cache[key] = p
 	return p
+
+
+## Plain box piece (penthouses, rooftop plant rooms...).
+static func box_piece(size: Vector3, material_id: String) -> KitLibrary.Piece:
+	var key := "boxp|%s|%s" % [size, material_id]
+	if not _cache.has(key):
+		_cache[key] = _piece("Box", [[_box(size, material_id), Transform3D.IDENTITY]])
+	return _cache[key]
+
+
+## Rooftop antenna mast with a red aircraft warning light at the top.
+static func mast(height: float) -> KitLibrary.Piece:
+	var key := "mast|%s" % height
+	if _cache.has(key):
+		return _cache[key]
+	if not MaterialLibrary._cache.has("warning_red"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.8, 0.05, 0.03)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.05, 0.02)
+		m.emission_energy_multiplier = 3.0
+		MaterialLibrary._cache["warning_red"] = m
+	var light := SphereMesh.new()
+	light.radius = 0.18
+	light.height = 0.36
+	light.radial_segments = 8
+	light.rings = 4
+	light.material = MaterialLibrary._cache["warning_red"]
+	var p := _piece("Mast", [
+		[_cyl(0.06, 0.14, height, "metal_galvanized", 6), _at(0, height * 0.5, 0)],
+		[light, _at(0, height + 0.1, 0)],
+	])
+	_cache[key] = p
+	return p

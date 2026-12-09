@@ -17,6 +17,11 @@ var stats := {"buildings": 0, "modules": 0, "prebuilt": 0}
 
 var _ac: KitLibrary.Piece
 var _roof: KitLibrary.Piece
+## Per-building state while generating.
+var _palette := ""
+var _base := 0
+
+const AWNING_COLORS := [Color(0.13, 0.27, 0.18), Color(0.4, 0.07, 0.08), Color(0.1, 0.14, 0.3), Color(0.08, 0.08, 0.08), Color(0.55, 0.42, 0.25)]
 
 
 func _init(p_batcher: MeshBatcher, p_collision: StaticCollisionBuilder, p_occluders: Node3D) -> void:
@@ -28,17 +33,28 @@ func _init(p_batcher: MeshBatcher, p_collision: StaticCollisionBuilder, p_occlud
 
 
 ## rect: footprint on XZ (multiples of 2 m). street_sides: BlockPlanner.Side values.
-func generate(id: String, rect: Rect2, front: int, street_sides: Array[int], floors: int, style_id: String, rng: RandomNumberGenerator) -> Dictionary:
+## base_floor > 0 stacks the volume on top of a podium (setback towers);
+## palette re-tints the kit materials (BuildingPalette).
+func generate(id: String, rect: Rect2, front: int, street_sides: Array[int], floors: int, style_id: String, rng: RandomNumberGenerator, base_floor := 0, palette := "") -> Dictionary:
 	var style: Dictionary = BuildingStyles.STYLES[style_id]
 	var chunk := "bld_" + id
-	var height := floors * STOREY
+	_palette = palette
+	_base = base_floor
+	var height := (floors + base_floor) * STOREY
 	for side: int in [BlockPlanner.Side.NORTH, BlockPlanner.Side.SOUTH, BlockPlanner.Side.WEST, BlockPlanner.Side.EAST]:
 		_build_facade(chunk, rect, side, side == front, street_sides.has(side), floors, style, rng)
 	_build_corners(chunk, rect, floors, style)
 	_build_roof(chunk, rect, height, rng)
-	_add_solid(rect, height)
+	_build_rooftop_extras(chunk, rect, height, floors + base_floor, style, rng)
+	_add_solid(rect, height, base_floor * STOREY)
 	stats["buildings"] += 1
-	return {"id": id, "style": style_id, "floors": floors, "height": height, "rect": rect}
+	_base = 0
+	_palette = ""
+	return {"id": id, "style": style_id, "floors": floors + base_floor, "height": height, "rect": rect, "palette": palette}
+
+
+func _p(piece_name: String) -> KitLibrary.Piece:
+	return BuildingPalette.piece(piece_name, _palette)
 
 
 ## Places one of the pre-assembled kit buildings on the lot (front aligned to
@@ -73,33 +89,44 @@ func _build_facade(chunk: String, rect: Rect2, side: int, is_front: bool, on_str
 	var ground := _ground_rhythm(slots, is_front, on_street, style, rng)
 	var band := str(style.get("band", ""))
 	var ac_chance: float = style.get("window_ac_chance", 0.0) * (1.0 if on_street else 0.5)
+	var awning_color: Variant = null
+	if _base == 0 and on_street and rng.randf() < float(style.get("awning_chance", 0.0)):
+		awning_color = AWNING_COLORS[rng.randi() % AWNING_COLORS.size()]
+	var balconies := on_street and rng.randf() < float(style.get("balcony_chance", 0.0))
 
 	for f in floors:
-		var row: Array = ground if f == 0 else upper
+		var level := f + _base
+		var row: Array = ground if level == 0 else upper
 		var offset := -length * 0.5
 		for module: Array in row:
 			var name: String = module[0]
 			var w: float = module[1]
-			var pos := center + tangent * (offset + w * 0.5) + Vector3.UP * (f * STOREY)
+			var pos := center + tangent * (offset + w * 0.5) + Vector3.UP * (level * STOREY)
 			var xf := Transform3D(basis, pos)
-			batcher.add_piece(KitLibrary.city(name), xf, chunk)
+			batcher.add_piece(_p(name), xf, chunk)
 			stats["modules"] += 1
-			if f == 0 and module.size() > 2:
+			if level == 0 and module.size() > 2:
 				# Door leaf hinged inside the frame.
 				var door_xf := Transform3D(basis, pos + tangent * 0.5 - n * 0.12)
-				batcher.add_piece(KitLibrary.city(module[2]), door_xf, chunk)
-			if f > 0 and f < floors - 1 and "Window" in name and rng.randf() < ac_chance:
+				batcher.add_piece(_p(module[2]), door_xf, chunk)
+			if level == 0 and awning_color != null and module.size() == 2 and "Window" in name:
+				batcher.add_piece(ProcPieces.awning(w, awning_color), xf, chunk)
+				stats["awnings"] = stats.get("awnings", 0) + 1
+			if balconies and level > 0 and "Window" in name:
+				batcher.add_piece(ProcPieces.balcony(w - 0.3), Transform3D(basis, pos + n * 0.02), chunk)
+				stats["balconies"] = stats.get("balconies", 0) + 1
+			elif level > 0 and f < floors - 1 and "Window" in name and rng.randf() < ac_chance:
 				var ac_pos := pos + tangent * rng.randf_range(-w * 0.25, w * 0.25) + Vector3.UP * 0.35
 				batcher.add_piece(_ac, Transform3D(basis, ac_pos), chunk)
 			offset += w
-	if band != "" and on_street and floors > 1:
-		var band_piece := KitLibrary.city(band)
+	if band != "" and on_street and floors > 1 and _base == 0:
+		var band_piece := _p(band)
 		for i in slots:
 			var p := center + tangent * (-length * 0.5 + 1.0 + i * 2.0) + Vector3.UP * STOREY
 			batcher.add_piece(band_piece, Transform3D(basis, p), chunk)
-	var cornice := KitLibrary.city(style["cornice"])
+	var cornice := _p(style["cornice"])
 	for i in slots:
-		var p := center + tangent * (-length * 0.5 + 1.0 + i * 2.0) + Vector3.UP * (floors * STOREY)
+		var p := center + tangent * (-length * 0.5 + 1.0 + i * 2.0) + Vector3.UP * ((floors + _base) * STOREY)
 		batcher.add_piece(cornice, Transform3D(basis, p), chunk)
 
 
@@ -151,8 +178,9 @@ func _build_corners(chunk: String, rect: Rect2, floors: int, style: Dictionary) 
 	var points := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
 	for p: Vector2 in points:
 		for f in floors:
-			var name: String = corner[0] if f == 0 else (corner[2] if f == floors - 1 else corner[1])
-			batcher.add_piece(KitLibrary.city(name), Transform3D(Basis.IDENTITY, Vector3(p.x, f * STOREY, p.y)), chunk)
+			var level := f + _base
+			var name: String = corner[0] if level == 0 else (corner[2] if f == floors - 1 else corner[1])
+			batcher.add_piece(_p(name), Transform3D(Basis.IDENTITY, Vector3(p.x, level * STOREY, p.y)), chunk)
 
 
 func _build_roof(chunk: String, rect: Rect2, height: float, rng: RandomNumberGenerator) -> void:
@@ -170,10 +198,29 @@ func _build_roof(chunk: String, rect: Rect2, height: float, rng: RandomNumberGen
 		batcher.add_piece(_ac, Transform3D(Basis(Vector3.UP, rng.randi_range(0, 3) * PI * 0.5), p), chunk)
 
 
-func _add_solid(rect: Rect2, height: float) -> void:
-	var c := Vector3(rect.get_center().x, height * 0.5, rect.get_center().y)
-	collision.add_box(c, Vector3(rect.size.x + 0.1, height, rect.size.y + 0.1))
-	_add_occluder(c, Vector3(rect.size.x - 1.2, height - 0.6, rect.size.y - 1.2), Basis.IDENTITY)
+func _add_solid(rect: Rect2, height: float, base_y := 0.0) -> void:
+	var h := height - base_y
+	var c := Vector3(rect.get_center().x, base_y + h * 0.5, rect.get_center().y)
+	collision.add_box(c, Vector3(rect.size.x + 0.1, h, rect.size.y + 0.1))
+	_add_occluder(c, Vector3(rect.size.x - 1.2, h - 0.6, rect.size.y - 1.2), Basis.IDENTITY)
+
+
+## Skyline details: water tanks on older mid-rise roofs, a mechanical
+## penthouse and antenna mast on towers.
+func _build_rooftop_extras(chunk: String, rect: Rect2, height: float, total_floors: int, style: Dictionary, rng: RandomNumberGenerator) -> void:
+	var tall := total_floors >= 12
+	if not tall and rect.size.x >= 8.0 and rect.size.y >= 8.0 and rng.randf() < float(style.get("water_tank_chance", 0.0)):
+		var p := Vector3(rng.randf_range(rect.position.x + 2.5, rect.end.x - 2.5), height, rng.randf_range(rect.position.y + 2.5, rect.end.y - 2.5))
+		batcher.add_piece(ProcPieces.water_tank(), Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p), chunk)
+		stats["water_tanks"] = stats.get("water_tanks", 0) + 1
+	if tall:
+		var size := Vector3(snappedf(rect.size.x * 0.45, 0.5), rng.randf_range(3.0, 4.5), snappedf(rect.size.y * 0.45, 0.5))
+		var c := Vector3(rect.get_center().x, height + size.y * 0.5, rect.get_center().y)
+		batcher.add_piece(ProcPieces.box_piece(size, "concrete_cast"), Transform3D(Basis.IDENTITY, c), chunk)
+		if rng.randf() < 0.6:
+			var mast_h := rng.randf_range(6.0, 14.0)
+			batcher.add_piece(ProcPieces.mast(mast_h), Transform3D(Basis.IDENTITY, c + Vector3.UP * size.y * 0.5), chunk)
+		stats["penthouses"] = stats.get("penthouses", 0) + 1
 
 
 func _add_occluder(center: Vector3, size: Vector3, basis: Basis) -> void:

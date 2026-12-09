@@ -85,12 +85,14 @@
 			"brick_classic": 0.15
 		},
 		"ring_styles": {
-			"brick_classic": 0.35,
-			"brick_pale": 0.25,
-			"trim_classic": 0.25,
-			"glass_tower": 0.15
+			"brick_classic": 0.3,
+			"brick_pale": 0.2,
+			"trim_classic": 0.15,
+			"residential": 0.25,
+			"glass_tower": 0.1
 		},
-		"prebuilt_chance": 0.18
+		"prebuilt_chance": 0.18,
+		"tower_extra_floors": 12
 	},
 	"props": {
 		"lamp_spacing": 18.0,

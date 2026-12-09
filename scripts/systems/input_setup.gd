@@ -50,6 +50,8 @@ func _bindings() -> Dictionary:
 		"quick_save": [_key(KEY_F5)],
 		"quick_load": [_key(KEY_F9)],
 		"quality_cycle": [_key(KEY_F8)],
+		"time_advance": [_key(KEY_T)],
+		"time_cycle_toggle": [_key(KEY_N)],
 	}
 
 

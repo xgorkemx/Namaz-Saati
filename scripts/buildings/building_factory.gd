@@ -38,8 +38,25 @@ func build_lot(ctx: RegionBuildContext, lot: BlockPlanner.Lot) -> Dictionary:
 	var min_side := minf(lot.rect.size.x, lot.rect.size.y)
 	if min_side < 12.0:
 		floors = mini(floors, 6)
-	return gen.generate(lot.id, lot.rect, lot.front, lot.street_sides, floors, style_id, rng)
+	var palette := BuildingPalette.pick(style_id, rng)
+	# Setback skyscraper: podium on the whole lot, slimmer tower on top.
+	var setback: float = BuildingStyles.STYLES[style_id].get("setback_chance", 0.0)
+	if is_core and min_side >= 16.0 and floors >= 9 and rng.randf() < setback:
+		var podium := rng.randi_range(2, 4)
+		var inset := 4.0 if min_side >= 24.0 else 2.0
+		var tower_rect := lot.rect.grow(-inset)
+		var tower_floors := floors - podium + rng.randi_range(4, int(blocks.get("tower_extra_floors", 12)))
+		gen.generate(lot.id, lot.rect, lot.front, lot.street_sides, podium, style_id, rng, 0, palette)
+		var all_sides: Array[int] = [BlockPlanner.Side.NORTH, BlockPlanner.Side.SOUTH, BlockPlanner.Side.WEST, BlockPlanner.Side.EAST]
+		var info := gen.generate(lot.id + "_tower", tower_rect, lot.front, all_sides, tower_floors, style_id, rng, podium, palette)
+		gen.stats["setback_towers"] = gen.stats.get("setback_towers", 0) + 1
+		info["rect"] = lot.rect
+		return info
+	return gen.generate(lot.id, lot.rect, lot.front, lot.street_sides, floors, style_id, rng, 0, palette)
 
 
 func get_stats() -> Dictionary:
-	return {"buildings_modular": gen.stats["buildings"], "buildings_prebuilt": gen.stats["prebuilt"], "facade_modules": gen.stats["modules"]}
+	var out := {"buildings_modular": gen.stats["buildings"], "buildings_prebuilt": gen.stats["prebuilt"], "facade_modules": gen.stats["modules"]}
+	for k: String in ["setback_towers", "awnings", "balconies", "water_tanks", "penthouses"]:
+		out[k] = gen.stats.get(k, 0)
+	return out

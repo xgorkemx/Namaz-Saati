@@ -71,6 +71,11 @@ func _build() -> void:
 	var scatter := StreetPropScatterer.new()
 	scatter.scatter(network, data.get("props", {}), ctx.rng, ctx.props_root, ctx.prop_batch, ctx.collision, ctx.vegetation_batch)
 
+	var lamp := KitLibrary.polyhaven("street_lamp_01")
+	var bulb := CityLightingBuilder.bulb_offset(lamp)
+	for xf: Transform3D in scatter.lamp_xforms:
+		ctx.add_light(xf * bulb, "street_lamp")
+
 	# 6) Map edge.
 	var bdata: Dictionary = data.get("boundary", {})
 	var bounds := definition.bounds if definition else Rect2(-111, -111, 222, 222)

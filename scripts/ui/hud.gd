@@ -160,7 +160,8 @@ ARAÇ
   H ........................ Farlar,  Q: Korna
 SİSTEM
   Esc: Duraklat   F5: Hızlı kayıt   F9: Hızlı yükle
-  F8: Grafik kalitesi   F3: Hata ayıklama   F1: Bu panel"""
+  F8: Grafik kalitesi   F3: Hata ayıklama   F1: Bu panel
+  T: Saati 1 saat ilerlet   N: Gün döngüsünü başlat/durdur"""
 	_help.add_child(l)
 
 

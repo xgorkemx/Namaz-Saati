@@ -7,6 +7,8 @@ const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const CAMERA_SCENE := preload("res://scenes/camera/camera_rig.tscn")
 const VEHICLE_SCENE := preload("res://scenes/vehicles/vehicle.tscn")
 const ENVIRONMENT_SCENE := preload("res://scenes/environment/environment.tscn")
+
+var environment: Node
 const START_REGION := "downtown_core"
 
 var world_root: Node3D
@@ -18,7 +20,8 @@ var vehicles: Array[VehicleController] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(ENVIRONMENT_SCENE.instantiate())
+	environment = ENVIRONMENT_SCENE.instantiate()
+	add_child(environment)
 	world_root = Node3D.new()
 	world_root.name = "WorldRoot"
 	world_root.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -140,6 +143,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_pause_action("load")
 	elif event.is_action_pressed("quality_cycle"):
 		_on_pause_action("quality")
+	elif event.is_action_pressed("time_advance"):
+		var t: float = fmod(float(environment.get("time_of_day")) + 1.0, 24.0)
+		environment.set("time_of_day", t)
+		hud.notify("Saat %02d:%02d" % [int(t), int(fmod(t, 1.0) * 60.0)])
+	elif event.is_action_pressed("time_cycle_toggle"):
+		var on: bool = not bool(environment.get("cycle_enabled"))
+		environment.set("cycle_enabled", on)
+		hud.notify("Gün döngüsü: %s" % ("açık" if on else "durdu"))
 	elif event is InputEventMouseButton and event.pressed and not get_tree().paused:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
