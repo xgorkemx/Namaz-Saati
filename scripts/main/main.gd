@@ -1,0 +1,172 @@
+extends Node
+## Game entry point. Wires the global systems together:
+## environment → WorldManager (region streaming + bounds) → player → vehicles
+## → camera → HUD. Owns pause / save / load / quality hotkeys.
+
+const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const CAMERA_SCENE := preload("res://scenes/camera/camera_rig.tscn")
+const VEHICLE_SCENE := preload("res://scenes/vehicles/vehicle.tscn")
+const ENVIRONMENT_SCENE := preload("res://scenes/environment/environment.tscn")
+const START_REGION := "downtown_core"
+
+var world_root: Node3D
+var player: PlayerController
+var camera_rig: ThirdPersonCamera
+var hud: HUD
+var vehicles: Array[VehicleController] = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(ENVIRONMENT_SCENE.instantiate())
+	world_root = Node3D.new()
+	world_root.name = "WorldRoot"
+	world_root.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(world_root)
+
+	hud = HUD.new()
+	hud.name = "HUD"
+	add_child(hud)
+	hud.pause_action.connect(_on_pause_action)
+
+	player = PLAYER_SCENE.instantiate()
+	player.process_mode = Node.PROCESS_MODE_PAUSABLE
+	var start := WorldManager.get_region(START_REGION)
+	player.position = Vector3(start.bounds.get_center().x, 2.0, start.bounds.get_center().y)
+	world_root.add_child(player)
+
+	WorldManager.region_entered.connect(_on_region_entered)
+	WorldManager.region_loaded.connect(_on_region_loaded)
+	WorldManager.target_returned_to_bounds.connect(func(_t: Node3D) -> void:
+		hud.notify("Harita sınırı — geri döndürüldün"))
+	# Synchronous initial load: the start region is built before the first frame.
+	WorldManager.attach(world_root, player)
+
+	var region: RegionRoot = WorldManager.loaded_regions.get(START_REGION)
+	if region:
+		var spawn := region.get_player_spawn()
+		player.teleport_to(_find_free_spot(spawn.origin))
+		player.model.rotation.y = spawn.basis.get_euler().y
+
+	camera_rig = CAMERA_SCENE.instantiate()
+	camera_rig.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(camera_rig)
+	camera_rig.set_target(player, false)
+	camera_rig.yaw = player.model.rotation.y + PI
+	player.camera = camera_rig
+
+	player.vehicle_entered.connect(_on_vehicle_entered)
+	player.vehicle_exited.connect(_on_vehicle_exited)
+	player.interaction_hint_changed.connect(hud.set_hint)
+
+	if not GameSettings.has_cli_flag("--no-mouse-capture"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if GameSettings.has_cli_flag("--autotest"):
+		var t: Node = load("res://scripts/tests/gameplay_smoke_test.gd").new()
+		t.name = "GameplaySmokeTest"
+		add_child(t)
+
+
+## Props are scattered procedurally, so a data-defined spawn can land on a
+## planter or bench: search outward for a spot where the player capsule fits.
+func _find_free_spot(origin: Vector3) -> Vector3:
+	var space := player.get_world_3d().direct_space_state
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.8
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = capsule
+	q.collision_mask = PhysicsLayers.WORLD | PhysicsLayers.VEHICLE
+	for ring in 8:
+		var steps := 1 if ring == 0 else 8
+		for k in steps:
+			var a := TAU * k / steps
+			var p := origin + Vector3(cos(a), 0, sin(a)) * ring * 0.75
+			q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * 1.05)
+			if space.intersect_shape(q, 1).is_empty():
+				return p
+	return origin
+
+
+func _on_region_loaded(id: String, root: Node3D) -> void:
+	if root is RegionRoot:
+		_spawn_vehicles(id, root as RegionRoot)
+
+
+func _spawn_vehicles(region_id: String, region: RegionRoot) -> void:
+	var i := 0
+	for s: Dictionary in region.get_vehicle_spawns():
+		var v: VehicleController = VEHICLE_SCENE.instantiate()
+		var spec_path: String = s.get("vehicle", "")
+		if spec_path != "" and ResourceLoader.exists(spec_path):
+			v.spec = load(spec_path)
+		v.save_id = "%s_vehicle_%d" % [region_id, i]
+		v.process_mode = Node.PROCESS_MODE_PAUSABLE
+		world_root.add_child(v)
+		var t: Transform3D = s.transform
+		v.global_transform = Transform3D(t.basis, t.origin + Vector3.UP * 0.25)
+		vehicles.append(v)
+		i += 1
+
+
+func _on_region_entered(_id: String, display_name: String) -> void:
+	var def := WorldManager.get_region(_id)
+	hud.show_region(display_name, WorldManager.world_name + (" · " + def.district if def and def.district != "" else ""))
+
+
+func _on_vehicle_entered(v: Node3D) -> void:
+	camera_rig.set_target(v, true)
+	WorldManager.set_tracked_target(v)
+	hud.set_vehicle(v as VehicleController)
+
+
+func _on_vehicle_exited(_v: Node3D) -> void:
+	camera_rig.set_target(player, false)
+	camera_rig.yaw = player.model.rotation.y + PI
+	WorldManager.set_tracked_target(player)
+	hud.set_vehicle(null)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		_set_paused(not get_tree().paused)
+	elif event.is_action_pressed("toggle_help"):
+		hud.toggle_help()
+	elif event.is_action_pressed("toggle_debug"):
+		hud.toggle_debug()
+	elif event.is_action_pressed("quick_save"):
+		_on_pause_action("save")
+	elif event.is_action_pressed("quick_load"):
+		_on_pause_action("load")
+	elif event.is_action_pressed("quality_cycle"):
+		_on_pause_action("quality")
+	elif event is InputEventMouseButton and event.pressed and not get_tree().paused:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _set_paused(p: bool) -> void:
+	get_tree().paused = p
+	hud.set_paused(p)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if p else Input.MOUSE_MODE_CAPTURED
+
+
+func _on_pause_action(action: String) -> void:
+	match action:
+		"resume":
+			_set_paused(false)
+		"save":
+			hud.notify("Kaydedildi" if SaveSystem.save_game("quick") else "Kayıt başarısız")
+		"load":
+			if SaveSystem.load_game("quick"):
+				hud.notify("Kayıt yüklendi")
+				if player.is_driving():
+					_on_vehicle_entered(player.current_vehicle)
+				else:
+					_on_vehicle_exited(null)
+			else:
+				hud.notify("Hızlı kayıt bulunamadı")
+		"quality":
+			GameSettings.cycle_quality()
+			hud.notify("Grafik kalitesi: %s" % GameSettings.QUALITY_NAMES[GameSettings.quality])
+		"quit":
+			get_tree().quit()

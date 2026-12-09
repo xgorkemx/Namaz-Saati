@@ -1,0 +1,379 @@
+{
+ "world_name": "Port Solano",
+ "version": 1,
+ "units": "meters; X = east, Z = south (Godot -Z is north)",
+ "streaming": {
+  "load_distance": 300.0,
+  "unload_distance": 450.0,
+  "update_interval": 0.5
+ },
+ "regions": [
+  {
+   "id": "downtown_core",
+   "name": "Downtown — Solano Merkez",
+   "district": "downtown",
+   "enabled": true,
+   "scene": "res://scenes/world/regions/downtown_core.tscn",
+   "data": "res://data/regions/downtown_core.json",
+   "bounds": {
+    "min": [
+     -111,
+     -111
+    ],
+    "max": [
+     111,
+     111
+    ]
+   },
+   "neighbors": [
+    "commercial_east",
+    "industrial_west",
+    "residential_north",
+    "beach_south"
+   ],
+   "connections": [
+    {
+     "id": "dt_east_0",
+     "position": [
+      111,
+      -72
+     ],
+     "direction": [
+      1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "commercial_east"
+    },
+    {
+     "id": "dt_east_1",
+     "position": [
+      111,
+      0
+     ],
+     "direction": [
+      1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "commercial_east"
+    },
+    {
+     "id": "dt_east_2",
+     "position": [
+      111,
+      72
+     ],
+     "direction": [
+      1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "commercial_east"
+    },
+    {
+     "id": "dt_west_0",
+     "position": [
+      -111,
+      -72
+     ],
+     "direction": [
+      -1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "industrial_west"
+    },
+    {
+     "id": "dt_west_1",
+     "position": [
+      -111,
+      0
+     ],
+     "direction": [
+      -1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "industrial_west"
+    },
+    {
+     "id": "dt_west_2",
+     "position": [
+      -111,
+      72
+     ],
+     "direction": [
+      -1,
+      0
+     ],
+     "road": "4lane",
+     "connects_to": "industrial_west"
+    },
+    {
+     "id": "dt_north_0",
+     "position": [
+      -72,
+      -111
+     ],
+     "direction": [
+      0,
+      -1
+     ],
+     "road": "4lane",
+     "connects_to": "residential_north"
+    },
+    {
+     "id": "dt_north_1",
+     "position": [
+      0,
+      -111
+     ],
+     "direction": [
+      0,
+      -1
+     ],
+     "road": "4lane",
+     "connects_to": "residential_north"
+    },
+    {
+     "id": "dt_north_2",
+     "position": [
+      72,
+      -111
+     ],
+     "direction": [
+      0,
+      -1
+     ],
+     "road": "4lane",
+     "connects_to": "residential_north"
+    },
+    {
+     "id": "dt_south_0",
+     "position": [
+      -72,
+      111
+     ],
+     "direction": [
+      0,
+      1
+     ],
+     "road": "4lane",
+     "connects_to": "beach_south"
+    },
+    {
+     "id": "dt_south_1",
+     "position": [
+      0,
+      111
+     ],
+     "direction": [
+      0,
+      1
+     ],
+     "road": "4lane",
+     "connects_to": "beach_south"
+    },
+    {
+     "id": "dt_south_2",
+     "position": [
+      72,
+      111
+     ],
+     "direction": [
+      0,
+      1
+     ],
+     "road": "4lane",
+     "connects_to": "beach_south"
+    }
+   ],
+   "notes": "Aşama 1: 3x3 kavşak ızgarası, 4 şeritli caddeler, 12 bağlantı noktası."
+  },
+  {
+   "id": "commercial_east",
+   "name": "Commercial District",
+   "district": "commercial",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     111,
+     -111
+    ],
+    "max": [
+     471,
+     111
+    ]
+   },
+   "neighbors": [
+    "downtown_core",
+    "luxury_hills"
+   ],
+   "notes": "Planlı. Mağazalar, restoranlar, AVM. dt_east_* bağlantılarına bağlanır."
+  },
+  {
+   "id": "residential_north",
+   "name": "Residential District",
+   "district": "residential",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     -399,
+     -543
+    ],
+    "max": [
+     399,
+     -111
+    ]
+   },
+   "neighbors": [
+    "downtown_core",
+    "highway_ring",
+    "rural_north"
+   ],
+   "notes": "Planlı. Konut mahalleleri. dt_north_* bağlantılarına bağlanır."
+  },
+  {
+   "id": "industrial_west",
+   "name": "Industrial Zone",
+   "district": "industrial",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     -543,
+     -111
+    ],
+    "max": [
+     -111,
+     111
+    ]
+   },
+   "neighbors": [
+    "downtown_core",
+    "port_area"
+   ],
+   "notes": "Planlı. Fabrikalar ve depolar. dt_west_* bağlantılarına bağlanır."
+  },
+  {
+   "id": "beach_south",
+   "name": "Beach District & Marina",
+   "district": "beach",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     -399,
+     111
+    ],
+    "max": [
+     399,
+     471
+    ]
+   },
+   "neighbors": [
+    "downtown_core",
+    "luxury_hills"
+   ],
+   "notes": "Planlı. Sahil, plaj ve marina (şehrin güney kıyısı). dt_south_* bağlantılarına bağlanır."
+  },
+  {
+   "id": "luxury_hills",
+   "name": "Luxury District",
+   "district": "luxury",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     471,
+     111
+    ],
+    "max": [
+     1071,
+     711
+    ]
+   },
+   "neighbors": [
+    "commercial_east",
+    "beach_south"
+   ],
+   "notes": "Planlı. Villalar."
+  },
+  {
+   "id": "port_area",
+   "name": "Port Area",
+   "district": "port",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     -1143,
+     -111
+    ],
+    "max": [
+     -543,
+     711
+    ]
+   },
+   "neighbors": [
+    "industrial_west"
+   ],
+   "notes": "Planlı. Liman ve konteyner terminali."
+  },
+  {
+   "id": "airport",
+   "name": "Solano International Airport",
+   "district": "airport",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     -1143,
+     -1543
+    ],
+    "max": [
+     -143,
+     -743
+    ]
+   },
+   "neighbors": [
+    "highway_ring"
+   ],
+   "notes": "Planlı. Havalimanı ve pistler."
+  },
+  {
+   "id": "highway_ring",
+   "name": "Highway Network",
+   "district": "highway",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     -1543,
+     -1543
+    ],
+    "max": [
+     1543,
+     1543
+    ]
+   },
+   "neighbors": [],
+   "notes": "Planlı. Bölgeleri saran otoyol halkası; ayrı bir yol-ağı paketi olarak yüklenecek."
+  },
+  {
+   "id": "rural_north",
+   "name": "Rural Area",
+   "district": "rural",
+   "enabled": false,
+   "bounds": {
+    "min": [
+     -1543,
+     -3043
+    ],
+    "max": [
+     1543,
+     -1543
+    ]
+   },
+   "neighbors": [
+    "residential_north"
+   ],
+   "notes": "Planlı. Kırsal bölge."
+  }
+ ]
+}

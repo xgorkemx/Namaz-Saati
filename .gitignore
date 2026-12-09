@@ -1,0 +1,10 @@
+# Godot 4 cache / imports (regenerated on first open)
+.godot/
+*.translation
+# Exports
+/build/
+/export/
+export_presets.cfg
+# OS
+.DS_Store
+Thumbs.db

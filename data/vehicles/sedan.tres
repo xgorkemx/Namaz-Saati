@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="VehicleSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "sedan"
+display_name = "Solano Sedan"
+model_path = "res://assets/vehicles/quaternius_cars/NormalCar1.fbx"
+paint = Color(0.12, 0.2, 0.32, 1)

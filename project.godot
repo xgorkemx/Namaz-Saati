@@ -1,0 +1,45 @@
+; Engine configuration file.
+; Port Solano - open world crime action game (Godot 4.x)
+
+config_version=5
+
+[application]
+
+config/name="Port Solano"
+config/description="Expandable open-world third-person action game set in the original coastal city of Port Solano."
+config/version="0.1.0-phase1"
+run/main_scene="res://scenes/main/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+InputSetup="*res://scripts/systems/input_setup.gd"
+GameSettings="*res://scripts/systems/game_settings.gd"
+WorldManager="*res://systems/world_manager/world_manager.gd"
+SaveSystem="*res://systems/save_system/save_system.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="disabled"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=12
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=1
+lights_and_shadows/directional_shadow/size=8192
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+occlusion_culling/use_occlusion_culling=true
+mesh_lod/lod_change/threshold_pixels=1.5
+textures/default_filters/anisotropic_filtering_level=3
+environment/defaults/default_clear_color=Color(0.55, 0.68, 0.82, 1)
