@@ -69,7 +69,7 @@ func _build() -> void:
 	# 5) Road furniture (signals, signs) and street props.
 	RoadFurnitureBuilder.new().build(ctx)
 	var scatter := StreetPropScatterer.new()
-	scatter.scatter(network, data.get("props", {}), ctx.rng, ctx.props_root, ctx.prop_batch, ctx.collision)
+	scatter.scatter(network, data.get("props", {}), ctx.rng, ctx.props_root, ctx.prop_batch, ctx.collision, ctx.vegetation_batch)
 
 	# 6) Map edge.
 	var bdata: Dictionary = data.get("boundary", {})
@@ -80,8 +80,9 @@ func _build() -> void:
 	var detail_range: float = data.get("props", {}).get("detail_visibility_range", 140.0)
 	ctx.street_batch.build(ctx.streets_root)
 	ctx.building_batch.build(ctx.buildings_root)
-	ctx.prop_batch.build(ctx.props_root, {"props_": detail_range, "props_bollards": detail_range, "props_barriers": 400.0})
-	ctx.vegetation_batch.build(ctx.vegetation_root)
+	ctx.prop_batch.build(ctx.props_root, {"props_": detail_range, "props_bollards": detail_range, "props_barriers": 400.0,
+		"props_signals": 260.0, "props_cars": 220.0})
+	ctx.vegetation_batch.build(ctx.vegetation_root, {"veg_": 280.0, "park_": 320.0, "plaza_": 320.0})
 
 	# 8) Lighting (consumes ctx.light_points registered by the builders above).
 	CityLightingBuilder.new().build(ctx)

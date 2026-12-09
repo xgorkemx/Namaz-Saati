@@ -21,6 +21,12 @@ class StreetRun:
 	var length := 0.0
 	var is_arm := false
 	var connection_id := ""
+	## "avenue" (main road: double yellow, 2 lanes per direction) or
+	## "street" (side street: 1 lane per direction + kerbside parking).
+	var line_class := "avenue"
+	## Whether each end meets an intersection (approach markings / signals).
+	var start_at_intersection := true
+	var end_at_intersection := true
 
 	func point_at(distance: float) -> Vector3:
 		return start + axis * distance
@@ -59,6 +65,8 @@ func build(data: Dictionary, connections: Array, batcher: MeshBatcher, collision
 	var grid: Dictionary = data["grid"]
 	var lines_x: Array = grid["lines_x"]
 	var lines_z: Array = grid["lines_z"]
+	var classes_x: Array = grid.get("line_classes_x", [])
+	var classes_z: Array = grid.get("line_classes_z", [])
 
 	for x: float in lines_x:
 		for z: float in lines_z:
@@ -69,28 +77,35 @@ func build(data: Dictionary, connections: Array, batcher: MeshBatcher, collision
 			collision.add_piece_trimesh(_intersection_piece, xf)
 
 	# Streets between neighbouring intersections.
-	for z: float in lines_z:
+	for iz in lines_z.size():
+		var z: float = lines_z[iz]
 		for i in lines_x.size() - 1:
-			_add_run(Vector3(lines_x[i] + intersection_half, 0, z), Vector3.RIGHT,
+			var run := _add_run(Vector3(lines_x[i] + intersection_half, 0, z), Vector3.RIGHT,
 				float(lines_x[i + 1]) - float(lines_x[i]) - intersection_half * 2.0, batcher, collision)
-	for x: float in lines_x:
+			run.line_class = _class_of(classes_z, iz)
+	for ix in lines_x.size():
+		var x: float = lines_x[ix]
 		for i in lines_z.size() - 1:
-			_add_run(Vector3(x, 0, lines_z[i] + intersection_half), Vector3.BACK,
+			var run := _add_run(Vector3(x, 0, lines_z[i] + intersection_half), Vector3.BACK,
 				float(lines_z[i + 1]) - float(lines_z[i]) - intersection_half * 2.0, batcher, collision)
+			run.line_class = _class_of(classes_x, ix)
 
 	# Arms from the outer intersections to each connection point.
 	for c: Dictionary in connections:
 		var end := Vector3(c["position"].x, 0, c["position"].y)
 		var dir := Vector3(c["direction"].x, 0, c["direction"].y).normalized()
 		var line_pos: float
+		var arm_class := "avenue"
 		if absf(dir.x) > 0.5:
 			line_pos = _nearest_line(lines_x, end.x, -dir.x)
 			if not lines_z.has(end.z):
 				push_warning("Connection %s is not aligned with a street line" % c["id"])
+			arm_class = _class_of(classes_z, lines_z.find(end.z))
 		else:
 			line_pos = _nearest_line(lines_z, end.z, -dir.z)
 			if not lines_x.has(end.x):
 				push_warning("Connection %s is not aligned with a street line" % c["id"])
+			arm_class = _class_of(classes_x, lines_x.find(end.x))
 		var start := end
 		if absf(dir.x) > 0.5:
 			start.x = line_pos + dir.x * intersection_half
@@ -99,6 +114,8 @@ func build(data: Dictionary, connections: Array, batcher: MeshBatcher, collision
 		var run := _add_run(start, dir, start.distance_to(end), batcher, collision)
 		run.is_arm = true
 		run.connection_id = c["id"]
+		run.line_class = arm_class
+		run.end_at_intersection = false
 		var open: bool = c.get("open", false)
 		built_connections.append({"id": c["id"], "position": end, "direction": dir, "open": open})
 		# Connections whose neighbour region is enabled stay open; the
@@ -149,6 +166,12 @@ func _add_road_closure(center: Vector3, dir: Vector3, collision: StaticCollision
 		var xf := Transform3D(basis, p)
 		batcher.add_piece(_barrier_piece, xf, "props_barriers")
 		collision.add_piece_box(_barrier_piece, xf)
+
+
+static func _class_of(classes: Array, index: int) -> String:
+	if index >= 0 and index < classes.size():
+		return String(classes[index])
+	return "avenue"
 
 
 static func _nearest_line(lines: Array, from: float, toward_sign: float) -> float:

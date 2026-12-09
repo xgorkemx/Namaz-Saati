@@ -1,0 +1,18 @@
+{
+ "id": "concrete_pavers",
+ "name": "Concrete Pavers",
+ "authors": {
+  "Amal Kumar": "All"
+ },
+ "dimensions_mm": [
+  1920.0000762939453,
+  1920.0000762939453
+ ],
+ "license": "CC0 1.0 (https://polyhaven.com/license)",
+ "source": "https://polyhaven.com/a/concrete_pavers",
+ "files": [
+  "concrete_pavers_diff_1k.jpg",
+  "concrete_pavers_nor_gl_1k.jpg",
+  "concrete_pavers_arm_1k.jpg"
+ ]
+}

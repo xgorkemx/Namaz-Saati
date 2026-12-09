@@ -1,0 +1,19 @@
+{
+ "id": "gravel_floor_02",
+ "name": "Gravel Floor 02",
+ "authors": {
+  "Jenelle van Heerden": "Processing",
+  "Dimitrios Savva": "Photography"
+ },
+ "dimensions_mm": [
+  2000,
+  2000
+ ],
+ "license": "CC0 1.0 (https://polyhaven.com/license)",
+ "source": "https://polyhaven.com/a/gravel_floor_02",
+ "files": [
+  "gravel_floor_02_diff_1k.jpg",
+  "gravel_floor_02_nor_gl_1k.jpg",
+  "gravel_floor_02_arm_1k.jpg"
+ ]
+}

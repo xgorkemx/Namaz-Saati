@@ -39,12 +39,13 @@ func _init() -> void:
 
 
 func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGenerator,
-		parent: Node3D, batcher: MeshBatcher, collision: StaticCollisionBuilder) -> void:
+		parent: Node3D, batcher: MeshBatcher, collision: StaticCollisionBuilder, veg_batch: MeshBatcher = null) -> void:
 	var lamp_spacing: float = cfg.get("lamp_spacing", 18.0)
 	var detail_range: float = cfg.get("detail_visibility_range", 140.0)
 	var curb := network.road_half_width
 	var edge := network.half_width
-	var count := {"lamps": 0, "hydrants": 0, "bins": 0, "benches": 0, "planters": 0, "manholes": 0, "drains": 0, "bollards": 0}
+	var tree_spacing: float = cfg.get("tree_spacing", 15.0)
+	var count := {"trees": 0, "lamps": 0, "hydrants": 0, "bins": 0, "benches": 0, "planters": 0, "manholes": 0, "drains": 0, "bollards": 0}
 
 	for run: StreetNetworkBuilder.StreetRun in network.runs:
 		var chunk := "props_" + StreetNetworkBuilder._chunk(run.point_at(run.length * 0.5)).trim_prefix("streets_")
@@ -62,6 +63,20 @@ func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGe
 				used.append(Vector2(t - 1.2, t + 1.2))
 				count["lamps"] += 1
 				t += lamp_spacing
+			# Street trees in grated pits between the lamps (Environment).
+			if veg_batch != null and tree_spacing > 0.0:
+				var tt := 7.5 + (0.0 if side_sign > 0.0 else tree_spacing * 0.5)
+				var veg_chunk := "veg_" + chunk.trim_prefix("props_")
+				while tt < run.length - 5.0:
+					if _is_free(used, tt, 1.6):
+						var p := run.point_at(tt) + side * (curb + 1.3)
+						batcher.add_piece(ProcPieces.tree_pit(), Transform3D(Basis.IDENTITY, p), chunk)
+						var tree := VegetationLibrary.random(VegetationLibrary.STREET_TREES, rng)
+						veg_batch.add_piece(tree, VegetationLibrary.xform(p, rng, 0.72, 0.88), veg_chunk)
+						collision.add_box(p + Vector3.UP * 1.5, Vector3(0.35, 3.0, 0.35))
+						used.append(Vector2(tt - 1.0, tt + 1.0))
+						count["trees"] += 1
+					tt += tree_spacing
 			# Planters with shrubs on the curb line.
 			if rng.randf() < float(cfg.get("planter_chance", 0.5)):
 				var tp := _free_spot(used, run.length, 2.4, rng)
@@ -132,6 +147,13 @@ func scatter(network: StreetNetworkBuilder, cfg: Dictionary, rng: RandomNumberGe
 ## Basis whose local +Z points along `dir` (props face the street).
 static func _facing(dir: Vector3) -> Basis:
 	return Basis(Vector3.UP, atan2(dir.x, dir.z))
+
+
+static func _is_free(used: Array[Vector2], t: float, half_size: float) -> bool:
+	for u: Vector2 in used:
+		if t + half_size > u.x and t - half_size < u.y:
+			return false
+	return true
 
 
 ## Random free position along a run (returns -1 if none found).

@@ -1,0 +1,18 @@
+{
+ "id": "asphalt_02",
+ "name": "Asphalt 02",
+ "authors": {
+  "Rob Tuytel": "All"
+ },
+ "dimensions_mm": [
+  3000.000238418579,
+  3000
+ ],
+ "license": "CC0 1.0 (https://polyhaven.com/license)",
+ "source": "https://polyhaven.com/a/asphalt_02",
+ "files": [
+  "asphalt_02_diff_1k.jpg",
+  "asphalt_02_nor_gl_1k.jpg",
+  "asphalt_02_arm_1k.jpg"
+ ]
+}
