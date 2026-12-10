@@ -32,7 +32,7 @@ namespace PortSolano
 
     public class Game : MonoBehaviour
     {
-        public const string Version = "Unity U1";
+        public const string Version = "Unity U2";
         public const string RegionId = "istanbul_beyoglu";
 
         public static Game Instance { get; private set; }
@@ -289,8 +289,9 @@ namespace PortSolano
 
             bool entered = vehicleSystem.Enter(car);
             yield return Wait(0.6f);
-            Debug.Log(string.Format("[PortSolano][test] enter={0} driving={1} seat local={2} engine={3}",
-                entered, player.Driving, player.transform.localPosition.ToString("F2"), car.EngineOn));
+            Debug.Log(string.Format("[PortSolano][test] enter={0} driving={1} seat local={2} engine={3} head at {4:F2} m (cabin top {5:F2})",
+                entered, player.Driving, player.transform.localPosition.ToString("F2"), car.EngineOn, vehicleSystem.HeadHeight,
+                car.spec.cabinOffset.y + car.spec.cabinSize.y * 0.5f));
             cam.transform.position = car.transform.TransformPoint(new Vector3(-2.4f, 1.35f, 2.6f));
             cam.transform.LookAt(car.transform.TransformPoint(new Vector3(-0.3f, 0.95f, 0f)));
             yield return Shot(dir, "13_car_driver");
@@ -712,7 +713,7 @@ namespace PortSolano
             if (showHelp)
             {
                 if (car != null)
-                    Shadow(new Rect(16f, 76f, 900f, 28f), "W: gaz · S: fren / geri · A D: direksiyon · Boşluk: el freni · H: farlar · F: araçtan in");
+                    Shadow(new Rect(16f, 76f, 900f, 28f), "W: gaz · S: fren / geri · A D: direksiyon · Boşluk: el freni · H: farlar · R: aracı düzelt · F: in");
                 else
                     Shadow(new Rect(16f, 76f, 900f, 28f), "W A S D: yürü · Shift: koş · Alt: hafif koşu · Boşluk: zıpla · F: araca bin");
                 Shadow(new Rect(16f, 102f, 900f, 28f), "Fare: kamera · Tekerlek: yakınlık · R: başlangıca dön · Esc: menü · F1: yardım · F11: tam ekran");

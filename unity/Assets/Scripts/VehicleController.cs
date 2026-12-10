@@ -10,8 +10,10 @@ namespace PortSolano
     public class VehicleController : MonoBehaviour
     {
         public const int Layer = 9;
-        const float BumpTravel = 0.09f;     // wheel travel above the static position
-        const float SpringTarget = 0.3f;
+        // The wheel collider carries its share of the body at the spring's
+        // target position, so that is where the modelled wheel centre goes.
+        const float BumpTravel = 0.12f;     // wheel travel above the static position
+        const float DroopTravel = 0.10f;    // and below it
 
         public VehicleSpec spec;
         public bool HasDriver;
@@ -137,8 +139,8 @@ namespace PortSolano
             float sag = Mathf.Clamp(spec.staticSag, 0.04f, 0.14f);
             float springRate = spec.mass * 9.81f / 4f / sag;
             float damper = 2f * 0.62f * Mathf.Sqrt(springRate * spec.mass / 4f);
-            float rest = BumpTravel + sag;                      // spring rest length below full compression
-            suspensionDistance = rest / (1f - SpringTarget);
+            suspensionDistance = BumpTravel + DroopTravel;
+            float springTarget = DroopTravel / suspensionDistance;
             for (int i = 0; i < 4; i++)
             {
                 Vector3 local = transform.InverseTransformPoint(visuals[i].position);
@@ -154,7 +156,7 @@ namespace PortSolano
                 JointSpring js = w.suspensionSpring;
                 js.spring = springRate;
                 js.damper = damper;
-                js.targetPosition = SpringTarget;
+                js.targetPosition = springTarget;
                 w.suspensionSpring = js;
                 w.forceAppPointDistance = Mathf.Max(0.05f, spec.centerOfMass.y - 0.3f);
                 w.forwardFriction = Curve(0.35f, 1f, 0.9f, 0.85f, spec.frictionSlip);
@@ -270,6 +272,9 @@ namespace PortSolano
                 - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
             steerInput = Mathf.MoveTowards(steerInput, target, Time.deltaTime * (Mathf.Abs(target) > 0.01f ? 6f : 8f));
             handbrake = Input.GetKey(KeyCode.Space);
+            // R: put a stuck or overturned car back on its wheels
+            if (Input.GetKeyDown(KeyCode.R))
+                Teleport(transform.position + Vector3.up * 0.6f, transform.eulerAngles.y);
             if (Input.GetKeyDown(KeyCode.H))
                 SetHeadlights(!HeadlightsOn);
         }

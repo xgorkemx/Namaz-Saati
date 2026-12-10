@@ -1,4 +1,4 @@
-# Port Solano — Unity sürümü (aşama U1)
+# Port Solano — Unity sürümü (aşama U2)
 
 Godot projesinin Unity'ye taşınan sürümü. Unity 6.3 LTS (6000.3.30f1), yerleşik
 (Built-in) çizim hattı. Sahne, prefab ya da elle yazılmış Unity YAML dosyası
@@ -30,11 +30,26 @@ aktarır.
   (`CharacterAnimator.cs`). Varsayılan yürüme, Shift koşu, Alt hafif koşu,
   Boşluk zıplama; fare ile dönen takip kamerası; Esc menüsü.
 
-## U1'de olmayanlar (sonraki aşamalar)
+## U2'de eklenenler: araçlar
 
-Araçlar (U2), silahlar ve ayarlar menüsü (U3), gece/gündüz, isimli dükkân
-tabelaları, çamaşır ipleri ve bayraklar, harita, diğer beş bölge, ses, araç
-ve yaya trafiği.
+- Üç otomobil modeli (Blender'da yapılan Aurora GT, Terra EV, Vento R) bölge
+  verisindeki 24 park noktasına ve başlangıcın yanına yerleştirilir; altı
+  boya renginden biri seçilir (`VehicleSystem.cs`).
+- Sürüş fiziği Unity `WheelCollider` ile (`VehicleController.cs`): Godot
+  sürümündeki araç tanımları (`data/vehicles/*.tres`, `VehicleSpec.cs` okur),
+  vites kutusu ve tork eğrisi, patinaj önleme, hıza duyarlı direksiyon, el
+  freni, viraj demirleri, hava direnci.
+- F ile binme/inme (araç 4 m/sn'den yavaşken inilir), sürücü koltuğunda
+  oturma animasyonu, aracın arkasına geçen kamera, farlar (H), fren lambası,
+  devrilen aracı düzeltme (R); ekranda hız, vites ve devir.
+
+## Henüz olmayanlar (sonraki aşamalar)
+
+Silahlar ve ayarlar menüsü (U3), gece/gündüz, isimli dükkân tabelaları,
+çamaşır ipleri ve bayraklar, harita, diğer beş bölge, ses (motor ve lastik
+sesi dahil), araç hasarı, binme/inme animasyonları, araç ve yaya trafiği.
+Godot sürümündeki sedan modeli FBX olduğu için aktarılmadı; onun park
+noktalarına diğer üç modelden biri konur.
 
 ## Derleme (bilgisayara Unity Editor kurmadan)
 

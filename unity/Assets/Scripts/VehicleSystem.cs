@@ -104,17 +104,23 @@ namespace PortSolano
                         swap = lens;
                     else if (n == "TailLens")
                         swap = tailLens;
-                    else if (n == "Paint" && paint >= 0)
+                    else if (n == "Paint")
                     {
                         string key = v.spec.id + ":" + paint;
                         if (!paintCache.TryGetValue(key, out swap))
                         {
                             swap = new Material(mats[i]);
                             swap.name = "Paint";
-                            if (swap.HasProperty("baseColorFactor"))
-                                swap.SetColor("baseColorFactor", Paints[paint].linear);
-                            else
-                                swap.color = Paints[paint];
+                            if (paint >= 0)
+                            {
+                                if (swap.HasProperty("baseColorFactor"))
+                                    swap.SetColor("baseColorFactor", Paints[paint].linear);
+                                else
+                                    swap.color = Paints[paint];
+                            }
+                            // glossy lacquer
+                            if (swap.HasProperty("roughnessFactor"))
+                                swap.SetFloat("roughnessFactor", 0.28f);
                             paintCache[key] = swap;
                         }
                     }
@@ -142,6 +148,7 @@ namespace PortSolano
             Current = v;
             v.SetDriver(true);
             player.SetDriving(v.transform, v.spec.seatOffset);
+            seatFit = 0.35f;
             if (orbit != null)
             {
                 savedDistance = orbit.distance;
@@ -187,6 +194,45 @@ namespace PortSolano
                 orbit.pivotHeight = savedPivot;
             }
             return true;
+        }
+
+        float seatFit;
+        public float HeadHeight { get; private set; }
+
+        static Transform FindBone(Transform t, string name)
+        {
+            if (string.Equals(t.name, name, System.StringComparison.OrdinalIgnoreCase))
+                return t;
+            foreach (Transform c in t)
+            {
+                Transform r = FindBone(c, name);
+                if (r != null)
+                    return r;
+            }
+            return null;
+        }
+
+        /// Once the seated pose has blended in, lowers the driver until the
+        /// head clears the roof of low cars.
+        void LateUpdate()
+        {
+            if (Current == null || seatFit <= 0f)
+                return;
+            seatFit -= Time.deltaTime;
+            if (seatFit > 0f)
+                return;
+            Transform head = FindBone(player.transform, "head");
+            if (head == null)
+                return;
+            VehicleSpec s = Current.spec;
+            float limit = s.cabinOffset.y + s.cabinSize.y * 0.5f - 0.26f;
+            float y = Current.transform.InverseTransformPoint(head.position).y;
+            if (y > limit)
+            {
+                player.transform.localPosition += Vector3.down * (y - limit);
+                y = limit;
+            }
+            HeadHeight = y;
         }
 
         void Update()
