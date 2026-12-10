@@ -1,0 +1,500 @@
+{
+ "_comment": "Sea traffic routes for SeaTraffic (scripts/world/sea/sea_traffic.gd). Shared OSM world frame: metres, X = east, Z = south, origin 41.0295 N 28.979 E. Piers / routes from the OpenStreetMap ferry terminals and ferry route ways (data/osm), fitted to the region sea polygons for a 70 x 14 m ferry. Every path is validated at runtime against the sea data of the loaded regions; add docks / routes here when new regions open up.",
+ "docks": {
+  "karakoy_e": {
+   "p": [
+    -158.5,
+    914.5
+   ],
+   "dir": [
+    0.2195,
+    0.9756
+   ],
+   "n": [
+    0.9756,
+    -0.2195
+   ],
+   "name": "Karaköy"
+  },
+  "karakoy_w": {
+   "p": [
+    -213.5,
+    910.7
+   ],
+   "dir": [
+    0.2195,
+    0.9756
+   ],
+   "n": [
+    -0.9756,
+    0.2195
+   ],
+   "name": "Karaköy"
+  },
+  "eminonu_bogaz": {
+   "p": [
+    -396.6,
+    1260.8
+   ],
+   "dir": [
+    0.9894,
+    0.1454
+   ],
+   "n": [
+    0.475,
+    -0.88
+   ],
+   "name": "Eminönü Boğaz İskelesi"
+  },
+  "eminonu_kadikoy": {
+   "p": [
+    -301.4,
+    1311.1
+   ],
+   "dir": [
+    0.9894,
+    0.1454
+   ],
+   "n": [
+    0.475,
+    -0.88
+   ],
+   "name": "Eminönü Kadıköy İskelesi"
+  },
+  "sirkeci": {
+   "p": [
+    -216.6,
+    1356.6
+   ],
+   "dir": [
+    0.9894,
+    0.1454
+   ],
+   "n": [
+    0.475,
+    -0.88
+   ],
+   "name": "Sirkeci"
+  },
+  "kadikoy": {
+   "p": [
+    3660.0,
+    3960.0
+   ],
+   "dir": [
+    -0.982,
+    -0.191
+   ],
+   "n": [
+    0,
+    0
+   ],
+   "name": "Kadıköy"
+  },
+  "kadikoy_turyol": {
+   "p": [
+    3478.0,
+    4190.0
+   ],
+   "dir": [
+    -0.22,
+    -0.975
+   ],
+   "n": [
+    0,
+    0
+   ],
+   "name": "Kadıköy (Turyol)"
+  },
+  "uskudar": {
+   "p": [
+    2960.0,
+    195.0
+   ],
+   "dir": [
+    -0.988,
+    -0.153
+   ],
+   "n": [
+    0,
+    0
+   ],
+   "name": "Üsküdar"
+  }
+ },
+ "ferries": [
+  {
+   "name": "Karaköy–Eminönü",
+   "a": "karakoy_e",
+   "lead_a": 65,
+   "b": "eminonu_bogaz",
+   "lead_b": 60,
+   "via": [
+    [
+     -175,
+     1060
+    ],
+    [
+     -250,
+     1170
+    ]
+   ],
+   "speed": 5.5,
+   "phase": 0.35,
+   "seed": 11
+  },
+  {
+   "name": "Eminönü–Kadıköy",
+   "a": "eminonu_kadikoy",
+   "lead_a": 60,
+   "b": "kadikoy",
+   "lead_b": 0,
+   "via": [
+    [
+     -120,
+     1240
+    ],
+    [
+     76,
+     1175
+    ],
+    [
+     1321,
+     1165
+    ],
+    [
+     1442,
+     1185
+    ],
+    [
+     1618,
+     1255
+    ],
+    [
+     1711,
+     1340
+    ],
+    [
+     1753,
+     1440
+    ],
+    [
+     1857,
+     2134
+    ],
+    [
+     1884,
+     2236
+    ],
+    [
+     2601,
+     3702
+    ],
+    [
+     2672,
+     3758
+    ],
+    [
+     3286,
+     3916
+    ],
+    [
+     3583,
+     3945
+    ]
+   ],
+   "speed": 7.5,
+   "phase": 0.12,
+   "seed": 23
+  },
+  {
+   "name": "Karaköy–Kadıköy",
+   "a": "karakoy_w",
+   "lead_a": 65,
+   "b": "kadikoy_turyol",
+   "lead_b": 0,
+   "via": [
+    [
+     -150,
+     1010
+    ],
+    [
+     159,
+     990
+    ],
+    [
+     283,
+     974
+    ],
+    [
+     1148,
+     969
+    ],
+    [
+     1292,
+     999
+    ],
+    [
+     1406,
+     1066
+    ],
+    [
+     1667,
+     1412
+    ],
+    [
+     1702,
+     1495
+    ],
+    [
+     1800,
+     2137
+    ],
+    [
+     1849,
+     2296
+    ],
+    [
+     2579,
+     3760
+    ],
+    [
+     2675,
+     3837
+    ],
+    [
+     3355,
+     4010
+    ],
+    [
+     3437,
+     4065
+    ],
+    [
+     3469,
+     4150
+    ]
+   ],
+   "speed": 7.5,
+   "phase": -1,
+   "seed": 37
+  },
+  {
+   "name": "Sirkeci–Üsküdar",
+   "a": "sirkeci",
+   "lead_a": 60,
+   "b": "uskudar",
+   "lead_b": 0,
+   "via": [
+    [
+     -40,
+     1290
+    ],
+    [
+     100,
+     1215
+    ],
+    [
+     2459,
+     277
+    ],
+    [
+     2700,
+     195
+    ],
+    [
+     2850,
+     178
+    ]
+   ],
+   "speed": 7.0,
+   "phase": 0.55,
+   "seed": 41
+  }
+ ],
+ "cargo_lanes": [
+  {
+   "name": "Bosphorus southbound",
+   "pts": [
+    [
+     4500,
+     -1900
+    ],
+    [
+     3200,
+     -1050
+    ],
+    [
+     2050,
+     200
+    ],
+    [
+     1550,
+     1300
+    ],
+    [
+     1350,
+     2600
+    ],
+    [
+     900,
+     4300
+    ]
+   ]
+  },
+  {
+   "name": "Bosphorus northbound",
+   "pts": [
+    [
+     1300,
+     4300
+    ],
+    [
+     1700,
+     2600
+    ],
+    [
+     1830,
+     1500
+    ],
+    [
+     1900,
+     700
+    ],
+    [
+     2350,
+     200
+    ],
+    [
+     3450,
+     -900
+    ],
+    [
+     4800,
+     -1700
+    ]
+   ]
+  }
+ ],
+ "cargo_ships": [
+  {
+   "lane": 0,
+   "phase": 0.3,
+   "speed": 5.5,
+   "seed": 101
+  },
+  {
+   "lane": 0,
+   "phase": 0.72,
+   "speed": 6.0,
+   "seed": 102
+  },
+  {
+   "lane": 1,
+   "phase": 0.45,
+   "speed": 5.0,
+   "seed": 103
+  }
+ ],
+ "loops": [
+  {
+   "kind": "motorboat",
+   "pts": [
+    [
+     0,
+     1000
+    ],
+    [
+     350,
+     930
+    ],
+    [
+     650,
+     1080
+    ],
+    [
+     380,
+     1240
+    ],
+    [
+     20,
+     1150
+    ]
+   ],
+   "speed": 13.0,
+   "seed": 201
+  },
+  {
+   "kind": "fishing",
+   "pts": [
+    [
+     -120,
+     880
+    ],
+    [
+     -40,
+     860
+    ],
+    [
+     40,
+     900
+    ],
+    [
+     -60,
+     930
+    ]
+   ],
+   "speed": 2.0,
+   "seed": 211
+  },
+  {
+   "kind": "fishing",
+   "pts": [
+    [
+     100,
+     1330
+    ],
+    [
+     300,
+     1300
+    ],
+    [
+     260,
+     1360
+    ],
+    [
+     80,
+     1385
+    ]
+   ],
+   "speed": 1.6,
+   "seed": 212
+  }
+ ],
+ "anchored": [
+  {
+   "kind": "fishing",
+   "p": [
+    -250,
+    880
+   ],
+   "fwd": [
+    -0.6,
+    0.8
+   ],
+   "seed": 221
+  },
+  {
+   "kind": "fishing",
+   "p": [
+    480,
+    1250
+   ],
+   "fwd": [
+    0.3,
+    -0.95
+   ],
+   "seed": 222
+  }
+ ]
+}

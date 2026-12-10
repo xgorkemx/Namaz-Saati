@@ -152,6 +152,8 @@ func _build() -> void:
 	_build_trees()
 	_build_lamps()
 	_flush_collision()
+	# Street life: simit carts, tea gardens, moored fishing boats.
+	stats["street_life"] = IstanbulPropsPlacer.populate(self, ctx.props_root)
 
 	var b: Dictionary = data.get("bounds", {"min": [-500, -500], "max": [500, 500]})
 	var rect := Rect2(Vector2(b["min"][0], b["min"][1]), Vector2(b["max"][0] - b["min"][0], b["max"][1] - b["min"][1]))
@@ -1577,6 +1579,8 @@ func _build_parts() -> void:
 		var colour: String = pd.get("c", "")
 		var metal: bool = pd.get("mt", "") == "metal" or colour in ["grey", "gray", "silver", "#808080"]
 		var minaret: bool = pd.get("m", 0) == 1
+		if minaret and h > 15.0:
+			_ezan_mark(Vector3(centroid.x, base + h * 0.78, centroid.y))
 		var f := Facade.new()
 		f.base = base
 		f.height = top - base
@@ -1733,12 +1737,15 @@ func _add_mosque(pts: PackedVector2Array, centroid: Vector2, area: float, base: 
 	dome.rings = 12
 	dome.material = lead
 	_add_node(dome, top + Vector3(0, drum.height, 0), "Dome")
-	var finial := CylinderMesh.new()
-	finial.top_radius = 0.02
-	finial.bottom_radius = 0.16
-	finial.height = 2.2
-	finial.material = _gold_material()
-	_add_node(finial, top + Vector3(0, drum.height + r + 1.0, 0), "Finial")
+	# Drum windows, weight turrets and the alem: one combined mesh.
+	var axis := 0.0
+	var longest := 0.0
+	for i in pts.size():
+		var e := pts[(i + 1) % pts.size()] - pts[i]
+		if e.length_squared() > longest:
+			longest = e.length_squared()
+			axis = atan2(e.y, e.x)
+	_add_node(_mosque_detail_mesh(r, drum.height, axis, lead, stone), top, "MosqueDetail")
 	ctx.collision.add_shape(_sphere_shape(r), Transform3D(Basis.IDENTITY, top + Vector3(0, drum.height, 0)))
 	count["mosques"] += 1
 
@@ -1761,27 +1768,9 @@ func _add_mosque(pts: PackedVector2Array, centroid: Vector2, area: float, base: 
 
 
 func _add_minaret(foot: Vector3, tall: float, lead: Material, stone: Material) -> void:
-	var shaft := CylinderMesh.new()
-	shaft.top_radius = 1.05
-	shaft.bottom_radius = 1.3
-	shaft.height = tall
-	shaft.radial_segments = 12
-	shaft.material = stone
-	_add_node(shaft, foot + Vector3(0, tall * 0.5, 0), "Minaret")
-	var balcony := CylinderMesh.new()
-	balcony.top_radius = 1.85
-	balcony.bottom_radius = 1.4
-	balcony.height = 0.9
-	balcony.radial_segments = 16
-	balcony.material = stone
-	_add_node(balcony, foot + Vector3(0, tall * 0.78, 0), "Serefe")
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 1.2
-	cone.height = tall * 0.17
-	cone.radial_segments = 12
-	cone.material = lead
-	_add_node(cone, foot + Vector3(0, tall + cone.height * 0.5, 0), "Spire")
+	var t := float(roundi(tall * 0.5) * 2)
+	_add_node(_minaret_mesh(t, lead, stone), foot, "Minaret")
+	_ezan_mark(foot + Vector3(0, _serefe_y(t) + 1.0, 0))
 	var shape := CylinderShape3D.new()
 	shape.radius = 1.3
 	shape.height = tall
@@ -2061,3 +2050,273 @@ func _child(node_name: String) -> Node3D:
 
 func _lap(t0: int) -> float:
 	return snappedf((Time.get_ticks_usec() - t0) / 1000.0, 0.1)
+
+
+# --- Ottoman minaret / mosque details (procedural combined meshes) -------------
+
+var _minaret_meshes: Dictionary = {} # quantised height (int) -> ArrayMesh
+var _ezan_marks: Dictionary = {} # Vector2i (5 m grid) -> Marker3D
+var _crescent: ArrayMesh
+var _alem_gold: Material
+var _glow_mat: Material
+var _window_mat: Material
+
+
+## Height of the (lowest) şerefe balcony floor on a minaret of height t.
+func _serefe_y(t: float) -> float:
+	return t * 0.74
+
+
+## Ezan loudspeaker marker (EzanSystem looks the group up). One per minaret:
+## OSM minarets come in several parts, the tallest part wins.
+func _ezan_mark(pos: Vector3) -> void:
+	var key := Vector2i(roundi(pos.x / 5.0), roundi(pos.z / 5.0))
+	var m: Marker3D = _ezan_marks.get(key)
+	if m != null:
+		if m.position.y < pos.y:
+			m.position = pos
+		return
+	m = Marker3D.new()
+	m.name = "EzanSpeaker"
+	m.position = pos
+	m.add_to_group("ezan_speaker")
+	ctx.buildings_root.add_child(m)
+	_ezan_marks[key] = m
+
+
+func _cyl(top_r: float, bot_r: float, h: float, seg: int) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = top_r
+	c.bottom_radius = bot_r
+	c.height = h
+	c.radial_segments = seg
+	c.rings = 0
+	return c
+
+
+func _sph(r: float, seg: int, rings: int, hemi := false) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r if hemi else r * 2.0
+	s.is_hemisphere = hemi
+	s.radial_segments = seg
+	s.rings = rings
+	return s
+
+
+func _box(x: float, y: float, z: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(x, y, z)
+	return b
+
+
+## Cylinder from y0 to y0 + h (the primitive is centred on its origin).
+func _put_cyl(st: SurfaceTool, top_r: float, bot_r: float, y0: float, h: float, seg: int, rot := 0.0) -> void:
+	if h <= 0.01:
+		return
+	st.append_from(_cyl(top_r, bot_r, h, seg), 0, Transform3D(Basis(Vector3.UP, rot), Vector3(0, y0 + h * 0.5, 0)))
+
+
+func _new_st() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return st
+
+
+func _commit(st: SurfaceTool, mat: Material, mesh: ArrayMesh) -> void:
+	st.set_material(mat)
+	st.commit(mesh)
+
+
+func _gold() -> Material:
+	if _alem_gold == null:
+		_alem_gold = _gold_material()
+	return _alem_gold
+
+
+func _night_glow() -> Material:
+	if _glow_mat == null:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://assets/materials/shaders/night_glow.gdshader")
+		m.set_shader_parameter("color", Color(1.0, 0.86, 0.58))
+		m.set_shader_parameter("energy", 4.0)
+		_glow_mat = m
+	return _glow_mat
+
+
+func _dark_window() -> Material:
+	if _window_mat == null:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.06, 0.065, 0.075)
+		m.roughness = 0.35
+		m.metallic = 0.2
+		_window_mat = m
+	return _window_mat
+
+
+## Flat two-sided crescent of unit outer radius in the XY plane, horns up:
+## outer circle (R = 1) minus inner circle (0.8 R, centre raised 0.35 R).
+func _crescent_mesh() -> ArrayMesh:
+	if _crescent != null:
+		return _crescent
+	var big_r := 1.0
+	var small_r := 0.8
+	var d := 0.35
+	var hy := (big_r * big_r - small_r * small_r + d * d) / (2.0 * d)
+	var hx := sqrt(maxf(big_r * big_r - hy * hy, 0.0))
+	var a0 := atan2(hy, hx) # outer arc start (right horn)
+	var b0 := atan2(hy - d, hx) # inner arc start
+	var seg := 16
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var tans := PackedFloat32Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for side in 2:
+		var nz := 1.0 if side == 0 else -1.0
+		var first := verts.size()
+		for k in seg + 1:
+			var u := float(k) / seg
+			var pa := a0 - u * (PI + 2.0 * a0)
+			var pb := b0 - u * (PI + 2.0 * b0)
+			verts.append(Vector3(cos(pa) * big_r, sin(pa) * big_r, 0.0))
+			verts.append(Vector3(cos(pb) * small_r, d + sin(pb) * small_r, 0.0))
+			for q in 2:
+				norms.append(Vector3(0, 0, nz))
+				tans.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
+				uvs.append(Vector2(u, float(q)))
+		for k in seg:
+			var o := first + k * 2
+			# Outer o, inner o + 1, next outer o + 2, next inner o + 3.
+			if side == 0:
+				idx.append_array(PackedInt32Array([o, o + 2, o + 1, o + 1, o + 2, o + 3]))
+			else:
+				idx.append_array(PackedInt32Array([o, o + 1, o + 2, o + 1, o + 3, o + 2]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TANGENT] = tans
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	_crescent = ArrayMesh.new()
+	_crescent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return _crescent
+
+
+## Alem (gilded finial): rod, two spheres and the crescent, rod foot at `at`.
+func _alem(st: SurfaceTool, at: Vector3, s: float, yaw: float) -> void:
+	st.append_from(_cyl(0.035 * s, 0.06 * s, 1.5 * s, 6), 0, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.75 * s, 0)))
+	st.append_from(_sph(0.2 * s, 10, 5), 0, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.5 * s, 0)))
+	st.append_from(_sph(0.14 * s, 8, 4), 0, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.95 * s, 0)))
+	var cr := 0.36 * s
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3(cr, cr, cr))
+	st.append_from(_crescent_mesh(), 0, Transform3D(b, at + Vector3(0, 1.5 * s + cr * 0.92, 0)))
+
+
+## Şerefe balcony with its floor at y: stepped (muqarnas-like) corbel, floor
+## slab, railing band, top moulding and a night light ring.
+func _serefe(stone: SurfaceTool, glow: SurfaceTool, y: float, r: float) -> void:
+	_put_cyl(stone, r + 0.42, r - 0.02, y - 1.5, 0.8, 16)
+	_put_cyl(stone, r + 0.9, r + 0.3, y - 0.72, 0.72, 16)
+	_put_cyl(stone, r + 1.0, r + 1.0, y, 0.18, 16)
+	_put_cyl(stone, r + 0.9, r + 0.9, y + 0.18, 0.95, 16)
+	_put_cyl(stone, r + 1.0, r + 0.96, y + 1.13, 0.12, 16)
+	_put_cyl(glow, r + 0.95, r + 0.95, y + 0.86, 0.1, 16)
+
+
+## One combined mesh per (quantised) minaret height, origin at the foot:
+## square kaide, octagonal transition, 16-sided body, one or two şerefes,
+## petek, lead külah and a gilded alem. Surfaces: stone, lead, gold, glow.
+func _minaret_mesh(t: float, lead: Material, stone: Material) -> ArrayMesh:
+	var key := int(t)
+	if _minaret_meshes.has(key):
+		return _minaret_meshes[key]
+	var ss := _new_st()
+	var sl := _new_st()
+	var sg := _new_st()
+	var sn := _new_st()
+	var rb := clampf(0.9 + t * 0.012, 1.1, 1.7)
+	var kw := rb * 2.4
+	var kh := clampf(t * 0.1, 2.5, 6.0)
+	# Kaide: plinth, square base, cap moulding.
+	ss.append_from(_box(kw + 0.35, 0.5, kw + 0.35), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.25, 0)))
+	ss.append_from(_box(kw, kh, kw), 0, Transform3D(Basis.IDENTITY, Vector3(0, kh * 0.5, 0)))
+	ss.append_from(_box(kw + 0.26, 0.22, kw + 0.26), 0, Transform3D(Basis.IDENTITY, Vector3(0, kh + 0.11, 0)))
+	# Octagonal transition (flats aligned with the kaide faces).
+	var oct := 1.0 / cos(PI / 8.0)
+	var th := clampf(t * 0.04, 1.2, 2.5)
+	_put_cyl(ss, rb * 1.06 * oct, kw * 0.5 * oct, kh + 0.22, th, 8, PI / 8.0)
+	var y := kh + 0.22 + th
+	var two := t > 44.0
+	var y1 := _serefe_y(t)
+	var r1 := rb * 0.9
+	_put_cyl(ss, r1, rb, y, y1 - y, 16)
+	_serefe(ss, sn, y1, r1)
+	var y_top := y1 + 1.25
+	var rp := rb * 0.78
+	if two:
+		var y2 := t * 0.86
+		var r2 := rb * 0.84
+		_put_cyl(ss, r2, r1 * 0.98, y_top, y2 - y_top, 16)
+		_serefe(ss, sn, y2, r2)
+		y_top = y2 + 1.25
+		rp = rb * 0.72
+	# Petek (narrower upper shaft) and its top moulding.
+	_put_cyl(ss, rp, rp, y_top, maxf(t - y_top, 0.5), 16)
+	var yc := maxf(t, y_top + 0.5)
+	_put_cyl(ss, rp + 0.22, rp + 0.08, yc, 0.32, 16)
+	# Külah (lead cone).
+	var ch := t * 0.2
+	_put_cyl(sl, 0.0, rp + 0.14, yc + 0.32, ch, 16)
+	var s := clampf(t / 40.0, 0.6, 1.4)
+	_alem(sg, Vector3(0, yc + 0.32 + ch - 0.25 * s, 0), s, 0.0)
+	var mesh := ArrayMesh.new()
+	_commit(ss, stone, mesh)
+	_commit(sl, lead, mesh)
+	_commit(sg, _gold(), mesh)
+	_commit(sn, _night_glow(), mesh)
+	_minaret_meshes[key] = mesh
+	return mesh
+
+
+## Extra mosque parts around the dome, origin at the drum foot: 12 arched drum
+## windows, 4 octagonal weight turrets with lead caps on the diagonals, and the
+## alem on the dome. Surfaces: windows, stone, lead, gold.
+func _mosque_detail_mesh(r: float, drum_h: float, axis: float, lead: Material, stone: Material) -> ArrayMesh:
+	var sw := _new_st()
+	var ss := _new_st()
+	var sl := _new_st()
+	var sg := _new_st()
+	var w := clampf(drum_h * 0.3, 0.3, 1.6)
+	var wh := drum_h * 0.36
+	var wy := drum_h * 0.4
+	var depth := 0.24
+	var rw := r * 1.035
+	var pane := _box(w, wh, depth)
+	var arch := _cyl(w * 0.5, w * 0.5, depth, 10)
+	for i in 12:
+		var a := axis + (i + 0.5) * TAU / 12.0
+		var b := Basis(Vector3.UP, PI * 0.5 - a)
+		var out := Vector3(cos(a), 0, sin(a)) * rw
+		sw.append_from(pane, 0, Transform3D(b, out + Vector3(0, wy, 0)))
+		sw.append_from(arch, 0, Transform3D(b * Basis(Vector3.RIGHT, PI * 0.5), out + Vector3(0, wy + wh * 0.5, 0)))
+	var tr := clampf(r * 0.085, 0.35, 1.5)
+	var tower := _cyl(tr, tr * 1.05, tr * 2.6, 8)
+	var ring := _cyl(tr * 1.18, tr * 1.1, tr * 0.25, 8)
+	var cap := _sph(tr * 1.12, 10, 4, true)
+	for k in 4:
+		var a := axis + PI * 0.25 + k * PI * 0.5
+		var p := Vector3(cos(a), 0, sin(a)) * r * 1.12
+		ss.append_from(tower, 0, Transform3D(Basis.IDENTITY, p + Vector3(0, tr * 1.3, 0)))
+		ss.append_from(ring, 0, Transform3D(Basis.IDENTITY, p + Vector3(0, tr * 2.6 + tr * 0.125, 0)))
+		sl.append_from(cap, 0, Transform3D(Basis.IDENTITY, p + Vector3(0, tr * 2.85, 0)))
+		sg.append_from(_cyl(0.015, 0.05, tr * 0.9, 5), 0, Transform3D(Basis.IDENTITY, p + Vector3(0, tr * 3.97 + tr * 0.45 - 0.1, 0)))
+	var s := clampf(r / 7.0, 0.7, 2.2)
+	_alem(sg, Vector3(0, drum_h + r - 0.2 * s, 0), s, axis)
+	var mesh := ArrayMesh.new()
+	_commit(sw, _dark_window(), mesh)
+	_commit(ss, stone, mesh)
+	_commit(sl, lead, mesh)
+	_commit(sg, _gold(), mesh)
+	return mesh

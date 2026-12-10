@@ -108,6 +108,12 @@ func _ready() -> void:
 		add_child(r_extra)
 		_regions.append(r_extra)
 	print("REGION_BUILD_MS ", Time.get_ticks_msec() - t0)
+	if "--sea" in OS.get_cmdline_user_args():
+		var sea := SeaTraffic.new()
+		add_child(sea)
+		for r: Node in _regions:
+			sea.setup(r)
+		print("SEA_SHIPS ", sea.ship_count(), " ", JSON.stringify(sea.report))
 	print("REGION_STATS ", JSON.stringify(region.stats))
 	# Shots aimed at generated details nearest the spawn (absolute heights).
 	var st: Dictionary = region.stats

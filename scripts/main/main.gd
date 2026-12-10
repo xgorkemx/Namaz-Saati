@@ -9,6 +9,7 @@ const VEHICLE_SCENE := preload("res://scenes/vehicles/vehicle.tscn")
 const ENVIRONMENT_SCENE := preload("res://scenes/environment/environment.tscn")
 
 var environment: Node
+var sea_traffic: SeaTraffic
 
 var world_root: Node3D
 var player: PlayerController
@@ -167,6 +168,13 @@ func _find_free_spot(origin: Vector3) -> Vector3:
 func _on_region_loaded(id: String, root: Node3D) -> void:
 	if root is RegionRoot:
 		_spawn_vehicles(id, root as RegionRoot)
+	# Istanbul regions: ferries, cargo ships and boats on the shared sea.
+	if id.begins_with("istanbul_"):
+		if sea_traffic == null:
+			sea_traffic = SeaTraffic.new()
+			sea_traffic.name = "SeaTraffic"
+			world_root.add_child(sea_traffic)
+		sea_traffic.setup(root)
 
 
 func _spawn_vehicles(region_id: String, region: RegionRoot) -> void:
