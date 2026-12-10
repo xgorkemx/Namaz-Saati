@@ -34,12 +34,13 @@ from shapely.strtree import STRtree
 # the buildings are cut back from it (carriageway + SIDEWALK each side), so
 # the real street network can be driven. Per highway class:
 #   (min width two-way, lanes two-way, min width one-way, lanes one-way, lane width)
-CAR = {"motorway": (15.5, 4, 15.5, 4, 3.6), "trunk": (15.0, 4, 11.4, 3, 3.6), "primary": (14.6, 4, 11.1, 3, 3.5),
+CAR = {"motorway": (15.5, 4, 15.5, 4, 3.6), "motorway_link": (7.6, 2, 7.6, 2, 3.5), "trunk": (15.0, 4, 11.4, 3, 3.6),
+       "trunk_link": (7.6, 2, 7.6, 2, 3.5), "primary": (14.6, 4, 11.1, 3, 3.5),
        "primary_link": (7.4, 2, 7.4, 2, 3.4), "secondary": (9.0, 2, 7.4, 2, 3.4), "secondary_link": (7.4, 2, 7.4, 2, 3.4),
        "tertiary": (8.0, 2, 7.4, 2, 3.4), "tertiary_link": (7.0, 2, 7.0, 2, 3.2), "residential": (7.0, 2, 7.0, 2, 3.2),
        "unclassified": (7.0, 2, 7.0, 2, 3.2), "living_street": (6.5, 2, 6.5, 2, 3.0), "service": (6.0, 1, 6.0, 1, 3.0)}
 SIDEWALK = 2.2          # pavement kept clear between the carriageway and the buildings
-EDGE_LINED = ("motorway", "trunk", "primary", "primary_link")
+EDGE_LINED = ("motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link")
 LINE_W = 0.15           # painted line width (m)
 DASH, GAP = 3.0, 5.0    # lane divider dashes
 WALK = {"pedestrian": 6, "footway": 2.6, "steps": 3, "path": 2, "cycleway": 2.2, "track": 3}
@@ -264,16 +265,16 @@ def lane_markings(car_lines, car):
     stop short of junctions (the area of any other road)."""
     groups = {}
     for ln, wd, lanes, oneway, hw in car_lines:
-        groups.setdefault((wd, lanes, oneway, hw in EDGE_LINED), []).append(ln)
-    merged = []  # (line, width, lanes, oneway, edge)
-    for (wd, lanes, oneway, edge), lns in groups.items():
+        groups.setdefault((wd, lanes, oneway, hw in EDGE_LINED, hw.startswith("motorway")), []).append(ln)
+    merged = []  # (line, width, lanes, oneway, edge, motorway)
+    for (wd, lanes, oneway, edge, mway), lns in groups.items():
         m = linemerge(lns) if len(lns) > 1 else lns[0]
         for g in getattr(m, "geoms", [m]):
             if g.length > 6:
-                merged.append((g, wd, lanes, oneway, edge))
+                merged.append((g, wd, lanes, oneway, edge, mway))
     if not merged:
         return Polygon()
-    areas = [g.buffer(wd / 2 + 1.0, cap_style="flat") for g, wd, _l, _o, _e in merged]
+    areas = [g.buffer(wd / 2 + 1.0, cap_style="flat") for g, wd, _l, _o, _e, _m in merged]
     tree = STRtree(areas)
     paint = []
 
@@ -283,7 +284,7 @@ def lane_markings(car_lines, car):
     def stroke(ln, width=LINE_W):
         paint.append(ln.buffer(width / 2, cap_style="flat", join_style="mitre", mitre_limit=2.0))
 
-    for i, (g, wd, lanes, oneway, edge) in enumerate(merged):
+    for i, (g, wd, lanes, oneway, edge, mway) in enumerate(merged):
         others = [areas[j] for j in tree.query(g.buffer(wd)) if j != i]
         block = unary_union(others) if others else None
         lane_w = (wd - 0.8) / max(lanes, 1)
@@ -315,7 +316,7 @@ def lane_markings(car_lines, car):
                         stroke(shapely.ops.substring(part, d, d + DASH))
                         d += DASH + GAP
         # Zebra crossing where a two-lane-or-wider through road is cut by a junction.
-        if block is not None and wd >= 8.0:
+        if block is not None and wd >= 8.0 and not mway:
             for part in pieces(g.difference(block), 30.0):
                 for end, inner in ((0.0, 2.2), (part.length, part.length - 2.2)):
                     a_pt = part.interpolate(end)
@@ -442,7 +443,7 @@ def main():
                                "lanes": t.get("lanes", ""),
                                "points": [[r2(x), r2(-y)] for x, y in line.coords]})
             continue
-        oneway = t.get("oneway") == "yes" or hw == "motorway" or t.get("junction") == "roundabout"
+        oneway = t.get("oneway") == "yes" or hw in ("motorway", "motorway_link") or t.get("junction") == "roundabout"
         lanes = 0
         if hw in CAR:
             w2, n2, w1, n1, lane_w = CAR[hw]
