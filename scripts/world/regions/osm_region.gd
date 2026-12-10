@@ -204,6 +204,9 @@ func _triangulated_to_tiles(src: Dictionary, y: float, collide: bool) -> Diction
 # --- Sea and quay ---------------------------------------------------------------
 
 func _build_water() -> void:
+	# The generic grass horizon plane would cover the sea around the district.
+	for n in get_tree().get_nodes_in_group("horizon_backdrop"):
+		(n as Node3D).visible = false
 	# One large water plane (the Golden Horn / Bosphorus continue past the map
 	# frame) and a dark sea bed so the transparent water reads as deep.
 	var water := MeshInstance3D.new()
@@ -586,6 +589,11 @@ func _build_lamps() -> void:
 
 
 # --- Helpers ----------------------------------------------------------------------
+
+func _exit_tree() -> void:
+	for n in get_tree().get_nodes_in_group("horizon_backdrop"):
+		(n as Node3D).visible = true
+
 
 func _tile(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / CHUNK), floori(p.y / CHUNK))

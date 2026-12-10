@@ -157,7 +157,7 @@ void fragment() {
 			rough = mix(rough, 0.12, glass);
 			metal = mix(metal, 0.4, glass);
 			// Shops glow after dusk; signs read at night.
-			emit += vec3(1.0, 0.86, 0.66) * glass * mix(0.05, 1.5, city_night) * step(0.25, h1);
+			emit += vec3(1.0, 0.82, 0.6) * glass * mix(0.04, 0.55, city_night) * step(0.25, h1) * (0.6 + 0.4 * vnoise(vec2(u * 0.8, v) + h1 * 9.0));
 			emit += sign_col * sign_band * city_night * 1.2 * step(0.4, h1);
 		} else {
 			float door = step(0.82, h1) * band(fu, 0.3, 0.7, aa / bw) * band(v, 0.0, 2.6, aa);

@@ -122,6 +122,9 @@ func _process(delta: float) -> void:
 func _build_backdrop() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "HorizonGround"
+	# Regions with their own surroundings (the OpenStreetMap city has the sea)
+	# hide this through the group.
+	mi.add_to_group("horizon_backdrop")
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * backdrop_size
 	plane.material = KitLibrary.make_polyhaven_triplanar("aerial_grass_rock", "2k", 0.025, Color(0.9, 0.92, 0.86))
@@ -155,8 +158,8 @@ func _apply_sun() -> void:
 	sky_material.set_shader_parameter("sky_top_color", night_top.lerp(day_top, daylight))
 	sky_material.set_shader_parameter("sky_horizon_color",
 		night_horizon.lerp(day_horizon, daylight).lerp(Color(0.95, 0.55, 0.32), dusk * 0.65))
-	sky_material.set_shader_parameter("ground_horizon_color", Color(0.05, 0.05, 0.06).lerp(Color(0.62, 0.66, 0.7), daylight))
-	sky_material.set_shader_parameter("ground_bottom_color", Color(0.02, 0.02, 0.02).lerp(Color(0.2, 0.19, 0.18), daylight))
+	sky_material.set_shader_parameter("ground_horizon_color", Color(0.04, 0.05, 0.07).lerp(Color(0.52, 0.58, 0.64), daylight))
+	sky_material.set_shader_parameter("ground_bottom_color", Color(0.02, 0.025, 0.03).lerp(Color(0.2, 0.25, 0.29), daylight))
 	# Clouds: white/grey by day, warm at dusk, dark blue-grey at night; they
 	# drift slowly with the time of day.
 	var lit := Color(0.12, 0.13, 0.17).lerp(Color(1.0, 0.98, 0.95), daylight).lerp(Color(1.0, 0.72, 0.5), dusk * 0.6)

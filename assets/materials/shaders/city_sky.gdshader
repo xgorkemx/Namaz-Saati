@@ -50,7 +50,9 @@ void sky() {
 	if (d.y >= 0.0) {
 		col = mix(sky_horizon_color, sky_top_color, clamp(1.0 - pow(1.0 - c, 1.0 / max(sky_curve, 0.01)), 0.0, 1.0));
 	} else {
-		col = mix(ground_horizon_color, ground_bottom_color, clamp(1.0 - pow(1.0 - c, 1.0 / 0.02), 0.0, 1.0));
+		// Below the horizon (only seen past the far plane, over the sea):
+		// a gentle fade so the distant water / ground meets the horizon.
+		col = mix(ground_horizon_color, ground_bottom_color, smoothstep(0.0, 0.45, c));
 	}
 
 	vec3 sun_col = vec3(0.0);
