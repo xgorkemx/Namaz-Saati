@@ -1,8 +1,21 @@
 extends Node3D
-## Visual regression helper: builds the downtown region with the environment
-## and saves screenshots from fixed cameras, then quits.
+## Visual regression helper: builds a region with the environment and saves
+## screenshots from fixed cameras, then quits.
 ## Usage: godot --path . res://scenes/tests/city_preview.tscn -- --out=/abs/dir
-##   [--only=avenue,crossing] [--time=21.5] [--east] (also build commercial_east)
+##   [--region=istanbul_beyoglu|downtown_core] (default: the world's start region)
+##   [--only=avenue,crossing] [--time=21.5] [--east] (downtown: also build commercial_east)
+
+## Istanbul (Beyoğlu–Galata–Karaköy, OpenStreetMap) cameras.
+const ISTANBUL_SHOTS := [
+	["ist_aerial", Vector3(-250, 520, 1450), Vector3(-80, 0, 150)],
+	["ist_galata", Vector3(-250, 95, 640), Vector3(-402, 35, 427)],
+	["ist_spawn", Vector3(-388, 1.7, 445), Vector3(-402, 25, 427)],
+	["ist_istiklal", Vector3(-299, 1.7, -49), Vector3(-260, 3, -194)],
+	["ist_karakoy", Vector3(-180, 4, 900), Vector3(-402, 30, 470)],
+	["ist_tarlabasi", Vector3(-200, 1.8, -680), Vector3(100, 3, -760)],
+	["ist_mosque", Vector3(220, 30, 420), Vector3(163, 12, 341)],
+	["ist_street", Vector3(-370, 1.7, 330), Vector3(-342, 3, 446)],
+]
 
 const ALL_SHOTS := [
 	["aerial", Vector3(-170, 120, 170), Vector3(0, 0, 0)],
@@ -33,6 +46,7 @@ func _ready() -> void:
 	var only: PackedStringArray = []
 	var time := -1.0
 	var east := false
+	var region_id := WorldManager.start_region
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.get_slice("=", 1) + "/"
@@ -42,7 +56,9 @@ func _ready() -> void:
 			time = float(a.get_slice("=", 1))
 		elif a == "--east":
 			east = true
-	for s in ALL_SHOTS:
+		elif a.begins_with("--region="):
+			region_id = a.get_slice("=", 1)
+	for s in (ISTANBUL_SHOTS if region_id == "istanbul_beyoglu" else ALL_SHOTS):
 		if only.is_empty() or only.has(s[0]):
 			SHOTS.append(s)
 	var env: Node3D = preload("res://scenes/environment/environment.tscn").instantiate()
@@ -50,8 +66,9 @@ func _ready() -> void:
 	if time >= 0.0:
 		env.set("time_of_day", time)
 	var t0 := Time.get_ticks_msec()
-	var region: Node3D = preload("res://scenes/world/regions/downtown_core.tscn").instantiate()
-	region.setup(WorldManager.get_region("downtown_core"), {})
+	var def := WorldManager.get_region(region_id)
+	var region: Node3D = load(def.scene_path).instantiate()
+	region.setup(def, {})
 	add_child(region)
 	print("REGION_BUILD_MS ", Time.get_ticks_msec() - t0)
 	print("REGION_STATS ", JSON.stringify(region.stats))
@@ -60,7 +77,7 @@ func _ready() -> void:
 		r2.setup(WorldManager.get_region("commercial_east"), {})
 		add_child(r2)
 	_cam = Camera3D.new()
-	_cam.far = 2000.0
+	_cam.far = 4000.0
 	add_child(_cam)
 	_place(0)
 

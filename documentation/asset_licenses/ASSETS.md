@@ -93,3 +93,20 @@ skill'leri (`blender-asset-qa` QA betiği, `blender-export-pipelines` GLB dışa
 |---|---|---|---|---|
 | Solano kadın oyuncu karakteri (ceket, tişört, kot, spor ayakkabı, saç, aksesuarlar) | Bu projede Python ile koddan üretildi (`tools/blender/character/build_female.py`) | Projenin kendi içeriği | `assets/characters/solano_female/solano_female.glb` | Çıplak taban gövde, yüz, gözler ve kaşlar Quaternius **Universal Base Characters** paketindeki `Superhero_Female_FullBody` modelinden (CC0 1.0, yukarıdaki satır). Kıyafetler, saç ve aksesuarlar bu gövdenin üzerine Blender'da kodla modellendi. GLB bu CC0 dokuları içinde taşır. |
 | Kot, deri ve saç dokuları | Bu projede numpy ile üretildi (FFT gürültüsü) | Projenin kendi içeriği | `assets/characters/solano_female/textures/` | Kaynak PNG'ler; GLB'nin içine paketlenir. |
+
+## İstanbul haritası — OpenStreetMap verisi (ODbL)
+
+| Veri | Kaynak | Lisans | Proje yolu |
+|---|---|---|---|
+| Beyoğlu–Galata–Karaköy harita verisi (binalar, yollar, kıyı çizgisi, parklar, ağaç sıraları, yer adları). Kutu: 41.0205–41.0385 K, 28.968–28.990 D. Overpass API ile indirildi (maps.mail.ru aynası). | https://www.openstreetmap.org/ | **ODbL 1.0** — © OpenStreetMap contributors | Ham veri: `data/osm/beyoglu_overpass.json`; dönüştürülmüş bölge paketi: `data/regions/istanbul_beyoglu.json` |
+
+**Atıf zorunludur:** "© OpenStreetMap contributors" — https://www.openstreetmap.org/copyright.
+Veri Open Database License (ODbL) 1.0 altındadır; türetilmiş veri tabanı (`istanbul_beyoglu.json`) da ODbL ile
+paylaşılır. Oyunda üretilen görüntü (render) "Produced Work" sayılır ve yalnızca atıf gerektirir.
+
+Dönüştürücü: `tools/osm/osm_to_region.py` (Python, shapely + mapbox_earcut). Haritadaki 3B geometri
+(bina hacimleri, cephe deseni, kubbeler, minareler) bu veriden kod ile üretilir; harici 3B model kullanılmaz.
+- Bina yüksekliği OSM `height` / `building:levels` etiketlerinden; etiket yoksa tohumlu 4–7 kat (Beyoğlu'nun tipik
+  19. yy apartmanları) varsayılır — bu tahmindir, gerçek ölçüm değildir.
+- Arazi şimdilik düzdür (Beyoğlu'nun gerçek eğimi henüz yok).
+- Cephe: `assets/materials/shaders/osm_facade.gdshader` (orijinal, prosedürel).

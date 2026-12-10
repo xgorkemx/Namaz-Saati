@@ -77,9 +77,10 @@ func apply_quality() -> void:
 		env.ssao_enabled = quality >= Quality.MEDIUM and fplus
 		env.ssao_radius = 1.2
 		env.ssao_intensity = 1.6
-		env.ssil_enabled = quality >= Quality.ULTRA and fplus
-		env.ssr_enabled = quality >= Quality.ULTRA and fplus
-		env.sdfgi_enabled = false # Reserved for the graphics phase (Phase 7).
+		env.ssil_enabled = quality >= Quality.HIGH and fplus
+		env.ssr_enabled = quality >= Quality.HIGH and fplus
+		# Real-time global illumination: costly, Ultra only.
+		env.sdfgi_enabled = quality >= Quality.ULTRA and fplus
 		env.glow_enabled = quality >= Quality.MEDIUM
 		env.volumetric_fog_enabled = quality >= Quality.HIGH and fplus
 	if _sun:

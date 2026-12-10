@@ -19,7 +19,7 @@ extends Node3D
 var environment: Environment
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
-var sky_material: ProceduralSkyMaterial
+var sky_material: ShaderMaterial
 ## 0 = full day, 1 = full night (mirrors the `city_night` shader global).
 var night := 0.0
 
@@ -37,16 +37,13 @@ func _ready() -> void:
 	sun.light_angular_distance = 0.5
 	add_child(sun)
 
-	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.26, 0.47, 0.78)
-	sky_material.sky_horizon_color = Color(0.74, 0.8, 0.87)
-	sky_material.ground_bottom_color = Color(0.2, 0.19, 0.18)
-	sky_material.ground_horizon_color = Color(0.62, 0.66, 0.7)
-	sky_material.sun_angle_max = 20.0
-	sky_material.sun_curve = 0.12
+	# Gradient sky + sun + procedural cloud layer + night stars.
+	sky_material = ShaderMaterial.new()
+	sky_material.shader = load("res://assets/materials/shaders/city_sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
@@ -68,17 +65,35 @@ func _ready() -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = Color(0.7, 0.76, 0.84)
-	environment.fog_depth_begin = 420.0
-	environment.fog_depth_end = 1600.0
-	environment.fog_density = 0.22
-	environment.fog_aerial_perspective = 0.1
-	environment.fog_sky_affect = 0.15
+	# Atmospheric haze: distant blocks fade toward the sky colour (aerial
+	# perspective) so the skyline gets depth instead of a hard horizon.
+	environment.fog_depth_begin = 220.0
+	environment.fog_depth_end = 2600.0
+	environment.fog_depth_curve = 1.6
+	environment.fog_density = 0.3
+	environment.fog_aerial_perspective = 0.45
+	environment.fog_sky_affect = 0.2
 	environment.volumetric_fog_density = 0.004
 	environment.volumetric_fog_albedo = Color(0.85, 0.88, 0.92)
 	environment.volumetric_fog_length = 120.0
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 1.08
-	environment.adjustment_contrast = 1.04
+	environment.adjustment_saturation = 1.1
+	environment.adjustment_contrast = 1.07
+	# Screen-space reflections (cars, glass, wet-looking asphalt) and indirect
+	# light; GameSettings decides which of these are switched on.
+	environment.ssr_max_steps = 72
+	environment.ssr_fade_in = 0.12
+	environment.ssr_fade_out = 2.2
+	environment.ssr_depth_tolerance = 0.25
+	environment.ssil_radius = 4.0
+	environment.ssil_intensity = 0.9
+	environment.ssil_sharpness = 0.9
+	environment.sdfgi_cascades = 4
+	environment.sdfgi_min_cell_size = 0.25
+	environment.sdfgi_use_occlusion = true
+	environment.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
+	environment.sdfgi_bounce_feedback = 0.45
+	environment.sdfgi_energy = 0.9
 
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
@@ -137,11 +152,19 @@ func _apply_sun() -> void:
 	var night_top := Color(0.012, 0.018, 0.045)
 	var day_horizon := Color(0.74, 0.8, 0.87)
 	var night_horizon := Color(0.05, 0.065, 0.11)
-	sky_material.sky_top_color = night_top.lerp(day_top, daylight)
-	sky_material.sky_horizon_color = night_horizon.lerp(day_horizon, daylight).lerp(Color(0.95, 0.55, 0.32), dusk * 0.65)
-	sky_material.ground_horizon_color = Color(0.05, 0.05, 0.06).lerp(Color(0.62, 0.66, 0.7), daylight)
-	sky_material.ground_bottom_color = Color(0.02, 0.02, 0.02).lerp(Color(0.2, 0.19, 0.18), daylight)
-	sky_material.sun_angle_max = 20.0
+	sky_material.set_shader_parameter("sky_top_color", night_top.lerp(day_top, daylight))
+	sky_material.set_shader_parameter("sky_horizon_color",
+		night_horizon.lerp(day_horizon, daylight).lerp(Color(0.95, 0.55, 0.32), dusk * 0.65))
+	sky_material.set_shader_parameter("ground_horizon_color", Color(0.05, 0.05, 0.06).lerp(Color(0.62, 0.66, 0.7), daylight))
+	sky_material.set_shader_parameter("ground_bottom_color", Color(0.02, 0.02, 0.02).lerp(Color(0.2, 0.19, 0.18), daylight))
+	# Clouds: white/grey by day, warm at dusk, dark blue-grey at night; they
+	# drift slowly with the time of day.
+	var lit := Color(0.12, 0.13, 0.17).lerp(Color(1.0, 0.98, 0.95), daylight).lerp(Color(1.0, 0.72, 0.5), dusk * 0.6)
+	var shade := Color(0.05, 0.055, 0.08).lerp(Color(0.56, 0.6, 0.68), daylight).lerp(Color(0.55, 0.42, 0.45), dusk * 0.5)
+	sky_material.set_shader_parameter("cloud_lit", lit)
+	sky_material.set_shader_parameter("cloud_shade", shade)
+	sky_material.set_shader_parameter("cloud_offset", Vector2(time_of_day * 0.35, time_of_day * 0.12))
+	sky_material.set_shader_parameter("night", night)
 
 	environment.ambient_light_energy = lerpf(0.32, 1.1, daylight)
 	environment.ambient_light_color = Color(0.36, 0.42, 0.6).lerp(Color(0.78, 0.77, 0.75), daylight)

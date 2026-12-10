@@ -9,7 +9,6 @@ const VEHICLE_SCENE := preload("res://scenes/vehicles/vehicle.tscn")
 const ENVIRONMENT_SCENE := preload("res://scenes/environment/environment.tscn")
 
 var environment: Node
-const START_REGION := "downtown_core"
 
 var world_root: Node3D
 var player: PlayerController
@@ -40,7 +39,7 @@ func _ready() -> void:
 
 	player = PLAYER_SCENE.instantiate()
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
-	var start := WorldManager.get_region(START_REGION)
+	var start := WorldManager.get_region(WorldManager.start_region)
 	player.position = Vector3(start.bounds.get_center().x, 2.0, start.bounds.get_center().y)
 	world_root.add_child(player)
 
@@ -51,7 +50,7 @@ func _ready() -> void:
 	# Synchronous initial load: the start region is built before the first frame.
 	WorldManager.attach(world_root, player)
 
-	var region: RegionRoot = WorldManager.loaded_regions.get(START_REGION)
+	var region: RegionRoot = WorldManager.loaded_regions.get(WorldManager.start_region)
 	if region:
 		var spawn := region.get_player_spawn()
 		player.teleport_to(_find_free_spot(spawn.origin))

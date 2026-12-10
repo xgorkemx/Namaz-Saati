@@ -225,14 +225,33 @@ scripts/tests/               Otomatik oynanış testi, araç sürüş testi, şe
 documentation/               Asset lisansları, geliştirme günlüğü
 ```
 
+### İstanbul haritası (OpenStreetMap)
+Ana harita artık İstanbul'un Beyoğlu–Galata–Karaköy bölgesidir (≈1,85 × 1,99 km, gerçek ölçek). Sokaklar, binaların
+taban alanları, kıyı çizgisi (Haliç ve Karaköy rıhtımı), parklar, camiler, kiliseler ve Galata Kulesi OpenStreetMap
+verisinden birebir gelir: İstiklal Caddesi, Tarlabaşı Bulvarı, Kemeraltı ve Necatibey caddeleri, Galip Dede, Sıraselviler
+vb. gerçek yerlerindedir. Oyuncu Galata Kulesi'nin yanında başlar.
+
+```
+python3 tools/osm/osm_to_region.py data/osm/beyoglu_overpass.json data/regions/istanbul_beyoglu.json \
+    --bbox 41.0205 28.968 41.0385 28.990 --id istanbul_beyoglu --name "Beyoğlu"
+```
+Dönüştürücü (shapely + mapbox_earcut) OSM verisini oyun paketine çevirir: zemin katmanları (asfalt, kaldırım, yaya
+alanı, park) üçgenlenmiş olarak, kaldırım kenarları, rıhtım, bina tabanları + yükseklikleri + türleri, ağaçlar,
+sokak lambaları / duvar lambaları, araç ve oyuncu spawn'ları ve test noktaları. Oyunda `scripts/world/regions/osm_region.gd`
+bunu 200 m'lik karolar hâlinde mesh + çarpışmaya çevirir (≈2 sn); cepheler `osm_facade.gdshader` ile prosedürel.
+Bilinen sınırlar: arazi düz (gerçek yokuşlar yok), kat sayısı etiketi olmayan binalar tahmini 4–7 kat, harita
+çerçevesinin dışı deniz olarak görünür. Harita verisi © OpenStreetMap contributors (ODbL).
+Port Solano bölgeleri silinmedi; `world.json`'da `enabled: true` ve `start_region` ile geri açılabilir.
+
 ### Dünya ve bölge genişletme
 Dünya, `data/regions/world.json` içinde tanımlı bölgelerden oluşur. Koordinat sistemi şöyledir: X doğu, Z güney (−Z kuzey).
 Birim metredir ve Y yukarıdır.
 
 | Bölge | Durum | Sınırlar (X / Z, m) |
 |---|---|---|
-| downtown_core – Solano Merkez | **Aktif** | −111…111 / −111…111 |
-| commercial_east – Doğu Çarşı | **Aktif** | 111…399 / −111…111 |
+| **istanbul_beyoglu – Beyoğlu–Galata–Karaköy (OpenStreetMap, 1:1)** | **Aktif — ana harita** | −923.7…923.7 / −995.2…995.2 |
+| downtown_core – Solano Merkez | Kapalı (Port Solano) | −111…111 / −111…111 |
+| commercial_east – Doğu Çarşı | Kapalı (Port Solano) | 111…399 / −111…111 |
 | commercial_east_outer – Doğu Çarşı dış | Planlı | 399…471 / −111…111 |
 | residential_north – Konut | Planlı | −399…399 / −543…−111 |
 | industrial_west – Sanayi | Planlı | −543…−111 / −111…111 |

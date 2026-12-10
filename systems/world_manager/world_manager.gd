@@ -18,6 +18,8 @@ const WORLD_FILE := "res://data/regions/world.json"
 const FALL_LIMIT_Y := -40.0
 
 var world_name := ""
+## Region the game starts in (world.json "start_region"; first enabled region otherwise).
+var start_region := ""
 var regions: Dictionary = {} # id -> RegionDefinition
 var loaded_regions: Dictionary = {} # id -> Node3D
 var current_region_id := ""
@@ -47,6 +49,7 @@ func _load_world_definition() -> void:
 		push_error("WorldManager: cannot parse %s" % WORLD_FILE)
 		return
 	world_name = data.get("world_name", "")
+	start_region = data.get("start_region", "")
 	var streaming: Dictionary = data.get("streaming", {})
 	load_distance = streaming.get("load_distance", load_distance)
 	unload_distance = maxf(streaming.get("unload_distance", unload_distance), load_distance + 50.0)
@@ -58,6 +61,8 @@ func _load_world_definition() -> void:
 		if def.enabled:
 			world_bounds = def.bounds if first else world_bounds.merge(def.bounds)
 			first = false
+			if start_region.is_empty():
+				start_region = def.id
 
 
 ## Called by the main scene once the world root and player exist.

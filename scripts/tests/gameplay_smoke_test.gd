@@ -113,6 +113,30 @@ func _shot(name: String) -> void:
 	print("SMOKE shot ", name)
 
 
+## Test positions. Regions can supply "test_anchors" in their data package
+## (the OpenStreetMap converter does); the defaults are the Port Solano
+## downtown spots these checks were written for.
+func _anchor(name: String) -> Dictionary:
+	var region: RegionRoot = WorldManager.loaded_regions.get(WorldManager.start_region)
+	var a: Dictionary = region.data.get("test_anchors", {}).get(name, {}) if region else {}
+	if not a.is_empty():
+		return a
+	match name:
+		"kerb":
+			return {"position": [-3.0, 0.0, 40.0], "yaw_degrees": -90.0, "kerb_line": [-6.0, 40.0]}
+		"sprint":
+			return {"position": [-3.0, 0.0, 30.0], "yaw_degrees": 0.0}
+		"boundary":
+			var b := WorldManager.world_bounds
+			return {"position": [b.end.x - 4.0, 0.0, -78.0], "yaw_degrees": 90.0, "axis": [1, 0], "edge": b.end.x}
+	return {}
+
+
+func _face(p: PlayerController, yaw_degrees: float) -> void:
+	p.model.rotation.y = deg_to_rad(yaw_degrees)
+	main.camera_rig.yaw = p.model.rotation.y + PI
+
+
 func _run() -> void:
 	var p: PlayerController = main.player
 	await _wait(1.5)
@@ -136,19 +160,24 @@ func _run() -> void:
 	_check("landed", p.is_on_floor())
 
 	# Kerb step-up: start on the road and walk onto the sidewalk.
-	p.teleport_to(Vector3(-3.0, 0.0, 40.0))
-	p.model.rotation.y = -PI / 2.0
-	main.camera_rig.yaw = -PI / 2.0 + PI
+	var kerb := _anchor("kerb")
+	var kp: Array = kerb["position"]
+	p.teleport_to(Vector3(kp[0], kp[1], kp[2]))
+	_face(p, kerb["yaw_degrees"])
 	await _wait(0.6)
 	var road_y := p.global_position.y
 	await _hold("move_forward", 1.6)
-	_check("kerb_step_up", p.global_position.y > road_y + 0.1 and p.global_position.x < -6.2,
-		"road_y=%.2f now=%s" % [road_y, p.global_position])
+	var kdir := Vector3(sin(deg_to_rad(kerb["yaw_degrees"])), 0, cos(deg_to_rad(kerb["yaw_degrees"])))
+	var kl: Array = kerb["kerb_line"]
+	var past := (p.global_position - Vector3(kl[0], 0, kl[1])).dot(kdir)
+	_check("kerb_step_up", p.global_position.y > road_y + 0.1 and past > 0.2,
+		"road_y=%.2f now=%s past_kerb=%.2f" % [road_y, p.global_position, past])
 
 	# Sprint along the avenue (open road, no props in the way).
-	p.teleport_to(Vector3(-3.0, 0.0, 30.0))
-	p.model.rotation.y = 0.0
-	main.camera_rig.yaw = PI
+	var sprint := _anchor("sprint")
+	var sp: Array = sprint["position"]
+	p.teleport_to(Vector3(sp[0], sp[1], sp[2]))
+	_face(p, sprint["yaw_degrees"])
 	await _wait(0.6)
 	start = p.global_position
 	Input.action_press("sprint")
@@ -158,13 +187,18 @@ func _run() -> void:
 	_check("sprint", sprinted > 8.0, "distance=%.2f in 1.5s" % sprinted)
 	await _wait(0.4)
 
-	# Punch.
+	# Punch. The AnimationTree applies the request on its next idle step; at
+	# very low frame rates (software rendering of the big OSM map) the 0.4 s
+	# one-shot can start and finish inside one frame, so a fired request
+	# (punch counter) counts as well as an active one-shot.
+	var punches0: int = p.animator._punch_index
 	await _tap("attack")
-	# The AnimationTree applies the request on its next idle step; at low
-	# frame rates several physics frames can pass before that happens.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_check("punch_animation", p.animator.is_attacking())
+	var seen := p.animator.is_attacking()
+	for k in 2:
+		await get_tree().process_frame
+		seen = seen or p.animator.is_attacking()
+	_check("punch_animation", seen or p.animator._punch_index > punches0, "on_floor=%s pos=%s armed=%s" % [p.is_on_floor(), p.global_position,
+		p.combat != null and p.combat.is_armed()])
 	await _wait(0.6)
 
 	# Enter the car.
@@ -173,7 +207,10 @@ func _run() -> void:
 	if car == null:
 		_finish()
 		return
-	_check("vehicle_resting", absf(car.global_position.y + 0.15) < 0.06, "car=%s" % car.global_position)
+	# Settled on its wheels at road level (Port Solano roads sit at -0.15, the
+	# OpenStreetMap carriageway at 0): not sinking, floating or still falling.
+	_check("vehicle_resting", car.global_position.y > -0.22 and car.global_position.y < 0.06
+		and absf(car.linear_velocity.y) < 0.1, "car=%s" % car.global_position)
 	p.teleport_to(car.get_driver_door_position() + car.global_basis.x * 0.8)
 	await _wait(0.4)
 	await _shot("03_car_side")
@@ -298,13 +335,17 @@ func _run() -> void:
 	_check("save_load_restores_position", p.global_position.distance_to(saved_pos) < 1.0,
 		"saved=%s now=%s" % [saved_pos, p.global_position])
 
-	# Boundary wall physically blocks walking off the map edge (east arm).
-	p.teleport_to(Vector3(b.end.x - 4.0, 0.0, -78.0))
-	p.model.rotation.y = PI / 2.0
-	main.camera_rig.yaw = PI / 2.0 + PI
+	# Boundary wall physically blocks walking off the map edge.
+	var edge := _anchor("boundary")
+	var ep: Array = edge["position"]
+	var axis := Vector3(edge["axis"][0], 0, edge["axis"][1])
+	p.teleport_to(Vector3(ep[0], ep[1], ep[2]))
+	_face(p, edge["yaw_degrees"])
 	await _wait(0.5)
 	await _hold("move_forward", 3.0)
-	_check("boundary_wall_blocks", p.global_position.x < b.end.x + 0.5, "x=%.2f bound=%.1f" % [p.global_position.x, b.end.x])
+	var along := p.global_position.dot(axis)
+	var limit: float = float(edge["edge"]) * (axis.x + axis.z)
+	_check("boundary_wall_blocks", along < limit + 0.5, "pos=%s edge=%.1f" % [p.global_position, limit])
 	await _shot("05_boundary")
 	_finish()
 

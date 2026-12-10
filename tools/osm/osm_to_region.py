@@ -1,0 +1,506 @@
+"""OpenStreetMap -> Port Solano region package (real city districts).
+
+Reads an Overpass JSON export (ways + multipolygon relations with their nodes)
+and writes a compact JSON the Godot `OsmRegion` builder turns into meshes:
+
+  ground layers   land (pavement), asphalt (car roads, cut out of the land,
+                  so there is a real kerb), pedestrian streets / steps, parks
+                  -> pre-triangulated (earcut) in local metres
+  curbs           asphalt boundary rings (kerb faces)
+  quay            land/sea boundary (sea wall + invisible barrier)
+  buildings       footprint + height + kind (mosque, church, tower, ...)
+  roads           centre lines with class / width / name (spawns, lamps, AI)
+
+Coordinates: local metres around `origin`, X = east, Z = south (Godot -Z is
+north), y = 0 is street level. Data (c) OpenStreetMap contributors, ODbL.
+
+Usage:
+  python3 tools/osm/osm_to_region.py overpass.json data/regions/istanbul_beyoglu.json \
+      --bbox 41.0205 28.968 41.0385 28.990 --id istanbul_beyoglu --name "Beyoğlu"
+"""
+import argparse
+import hashlib
+import json
+import math
+
+import mapbox_earcut as earcut
+import numpy as np
+import shapely
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.ops import linemerge, polygonize, unary_union
+
+# Carriageway widths (m) by highway class.
+CAR = {"motorway": 14, "trunk": 13, "primary": 11.5, "primary_link": 7, "secondary": 9.5, "secondary_link": 6.5,
+       "tertiary": 8, "tertiary_link": 6, "residential": 6, "unclassified": 6, "living_street": 5, "service": 4.5}
+WALK = {"pedestrian": 6, "footway": 2.6, "steps": 3, "path": 2, "cycleway": 2.2, "track": 3}
+KERB = 0.12
+
+
+class Proj:
+    def __init__(self, lat0, lon0):
+        self.lat0, self.lon0 = lat0, lon0
+        self.kx = math.cos(math.radians(lat0)) * 111320.0
+        self.ky = 110574.0
+
+    def __call__(self, lat, lon):
+        # (east, north) in metres; flipped to Z = south only on output.
+        return ((lon - self.lon0) * self.kx, (lat - self.lat0) * self.ky)
+
+
+# Vehicle specs the spawns cycle through (existing res:// resources).
+FLEET = ["res://data/vehicles/sedan.tres", "res://data/vehicles/terra_ev.tres",
+         "res://data/vehicles/aurora_gt.tres", "res://data/vehicles/vento_r.tres"]
+
+
+def r2(v):
+    return round(float(v), 2)
+
+
+def seed_of(s):
+    return int(hashlib.md5(str(s).encode()).hexdigest()[:8], 16)
+
+
+def polys(g):
+    if g.is_empty:
+        return []
+    if isinstance(g, Polygon):
+        return [g]
+    if isinstance(g, MultiPolygon):
+        return list(g.geoms)
+    return [p for p in getattr(g, "geoms", []) if isinstance(p, Polygon)]
+
+
+def tri_layer(geom, min_area=0.5):
+    """Polygon(s) with holes -> {v: [x, z, ...], i: [...]} (Z = south)."""
+    verts, idx = [], []
+    for p in polys(geom):
+        if p.area < min_area:
+            continue
+        p = shapely.geometry.polygon.orient(p, 1.0)
+        rings = [list(p.exterior.coords)[:-1]] + [list(r.coords)[:-1] for r in p.interiors]
+        rings = [r for r in rings if len(r) >= 3]
+        if not rings:
+            continue
+        flat = np.array([c for r in rings for c in r], dtype=np.float64).reshape(-1, 2)
+        ends = np.cumsum([len(r) for r in rings]).astype(np.uint32)
+        tri = earcut.triangulate_float64(flat, ends)
+        base = len(verts) // 2
+        for x, y in flat:
+            verts += [r2(x), r2(-y)]
+        idx += [int(t) + base for t in tri]
+    return {"v": verts, "i": idx}
+
+
+def rings_of(geom, min_len=1.0):
+    out = []
+    for p in polys(geom):
+        for r in [p.exterior] + list(p.interiors):
+            if r.length >= min_len:
+                out.append([c for x, y in r.coords for c in (r2(x), r2(-y))])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("src")
+    ap.add_argument("out")
+    ap.add_argument("--bbox", nargs=4, type=float, required=True, help="south west north east")
+    ap.add_argument("--id", required=True)
+    ap.add_argument("--name", required=True)
+    a = ap.parse_args()
+    s, w, n, e = a.bbox
+    proj = Proj(0.5 * (s + n), 0.5 * (w + e))
+    data = json.load(open(a.src, encoding="utf-8"))["elements"]
+    nodes = {el["id"]: proj(el["lat"], el["lon"]) for el in data if el["type"] == "node"}
+    ways = {el["id"]: el for el in data if el["type"] == "way"}
+    x0, y0 = proj(s, w)
+    x1, y1 = proj(n, e)
+    frame = box(x0, y0, x1, y1)
+
+    def coords(way):
+        return [nodes[i] for i in way["nodes"] if i in nodes]
+
+    # --- Coastline -> land ---------------------------------------------------
+    coast = [LineString(coords(wy)) for wy in ways.values()
+             if wy.get("tags", {}).get("natural") == "coastline" and len(coords(wy)) >= 2]
+    merged = linemerge(coast) if coast else None
+    land = frame
+    if merged is not None and not merged.is_empty:
+        lines = list(getattr(merged, "geoms", [merged]))
+        faces = list(polygonize(unary_union(lines + [frame.exterior])))
+        segs = []
+        for ln in lines:
+            cs = list(ln.coords)
+            segs += [(cs[i], cs[i + 1]) for i in range(len(cs) - 1)]
+        land_faces = []
+        for f in faces:
+            if not frame.buffer(1.0).contains(f):
+                continue
+            pt = f.representative_point()
+            best, side = 1e18, 0.0
+            for (ax, ay), (bx, by) in segs:
+                dx, dy = bx - ax, by - ay
+                L2 = dx * dx + dy * dy or 1e-9
+                t = max(0.0, min(1.0, ((pt.x - ax) * dx + (pt.y - ay) * dy) / L2))
+                d = math.hypot(ax + t * dx - pt.x, ay + t * dy - pt.y)
+                if d < best:
+                    best, side = d, dx * (pt.y - ay) - dy * (pt.x - ax)
+            if side > 0:  # OSM coastline: land on the left
+                land_faces.append(f)
+        land = unary_union(land_faces).intersection(frame)
+    land = land.buffer(0)
+
+    # --- Roads -----------------------------------------------------------------
+    roads_out = []
+    car_geoms, walk_geoms = [], []
+    for wy in ways.values():
+        t = wy.get("tags", {})
+        hw = t.get("highway")
+        if hw not in CAR and hw not in WALK:
+            continue
+        if t.get("tunnel") in ("yes", "building_passage") or t.get("area") == "yes":
+            continue
+        cs = coords(wy)
+        if len(cs) < 2:
+            continue
+        line = LineString(cs)
+        width = CAR.get(hw) or WALK.get(hw)
+        try:
+            lanes = int(t.get("lanes", "0"))
+        except ValueError:
+            lanes = 0
+        if hw in CAR and lanes:
+            width = max(width, lanes * 3.2)
+        if t.get("width"):
+            try:
+                width = float(t["width"].split()[0])
+            except ValueError:
+                pass
+        geom = line.buffer(width / 2, cap_style="flat", join_style="round", quad_segs=4)
+        (car_geoms if hw in CAR else walk_geoms).append(geom)
+        clipped = line.intersection(frame)
+        for part in getattr(clipped, "geoms", [clipped]):
+            if part.is_empty or not isinstance(part, LineString) or part.length < 2:
+                continue
+            roads_out.append({"k": hw, "w": r2(width), "n": t.get("name", ""), "ow": t.get("oneway") == "yes",
+                              "p": [c for x, y in part.simplify(0.3).coords for c in (r2(x), r2(-y))]})
+
+    # --- Buildings -----------------------------------------------------------
+    blds = []
+    rel_outer = set()
+    for el in data:
+        if el["type"] != "relation" or "building" not in el.get("tags", {}):
+            continue
+        for m in el.get("members", []):
+            if m["type"] == "way" and m.get("role") == "outer" and m["ref"] in ways:
+                ways[m["ref"]].setdefault("tags", {}).update({k: v for k, v in el["tags"].items() if k != "type"})
+                rel_outer.add(m["ref"])
+    for wy in ways.values():
+        t = wy.get("tags", {})
+        if "building" not in t or t.get("building") in ("roof", "no"):
+            continue
+        cs = coords(wy)
+        if len(cs) < 4 or cs[0] != cs[-1] and wy["nodes"][0] != wy["nodes"][-1]:
+            continue
+        p = Polygon(cs).buffer(0)
+        if p.is_empty or p.area < 8 or not frame.contains(p.centroid):
+            continue
+        if isinstance(p, MultiPolygon):
+            p = max(p.geoms, key=lambda g: g.area)
+        p = p.simplify(0.2, preserve_topology=True)
+        p = shapely.geometry.polygon.orient(p, 1.0)
+        rnd = seed_of(wy["id"])
+        kind = "building"
+        name = t.get("name", "")
+        b = t.get("building")
+        if name == "Galata Kulesi" or t.get("man_made") == "tower" and "Galata" in name:
+            kind = "galata_tower"
+        elif b == "mosque" or t.get("amenity") == "place_of_worship" and t.get("religion") == "muslim":
+            kind = "mosque"
+        elif b in ("church", "cathedral", "chapel") or t.get("religion") == "christian":
+            kind = "church"
+        elif b == "minaret" or t.get("man_made") == "minaret":
+            kind = "minaret"
+        elif b in ("commercial", "retail", "office", "hotel") or t.get("tourism") == "hotel":
+            kind = "commercial"
+        elif b in ("industrial", "warehouse", "train_station", "transportation", "service", "kiosk", "shed",
+                   "garage", "construction"):
+            kind = "utility"
+        h = None
+        try:
+            if t.get("height"):
+                h = float(t["height"].replace("m", "").strip())
+        except ValueError:
+            h = None
+        levels = None
+        try:
+            levels = float(t.get("building:levels", "")) if t.get("building:levels") else None
+        except ValueError:
+            levels = None
+        if h is None:
+            if levels is None:
+                # Beyoğlu: 19th-century 4-7 storey apartment blocks; small
+                # footprints and utility sheds stay low.
+                if p.area < 30:
+                    levels = 2 + rnd % 2
+                elif kind == "utility":
+                    levels = 1 + rnd % 2
+                else:
+                    levels = 4 + rnd % 4
+            h = levels * 3.25 + 1.0
+        if kind == "galata_tower":
+            h = max(h, 51.6)  # body; the cone roof is added on top
+        blds.append({"p": [c for x, y in list(p.exterior.coords)[:-1] for c in (r2(x), r2(-y))], "h": r2(h),
+                     "k": kind, "s": rnd % 997, "n": name})
+
+    bld_union = unary_union([Polygon([(b["p"][i], -b["p"][i + 1]) for i in range(0, len(b["p"]), 2)])
+                             for b in blds]).buffer(0)
+
+    # --- Ground layers ---------------------------------------------------------
+    car = unary_union(car_geoms).intersection(land).difference(bld_union).buffer(0.05).buffer(-0.05)
+    # Drop the sub-decimetre arc vertices of the buffered road joins: the kerb
+    # and ground meshes are built from these rings at runtime.
+    car = car.simplify(0.18, preserve_topology=True).buffer(0)
+    walk = unary_union(walk_geoms).intersection(land).difference(car).difference(bld_union) \
+        .simplify(0.18, preserve_topology=True).buffer(0)
+    green = []
+    for wy in ways.values():
+        t = wy.get("tags", {})
+        if t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or \
+                t.get("natural") in ("wood", "scrub"):
+            cs = coords(wy)
+            if len(cs) >= 4:
+                green.append(Polygon(cs).buffer(0))
+    park = unary_union(green).intersection(land).difference(car).difference(walk).difference(bld_union) \
+        if green else Polygon()
+    pavement = land.difference(car)
+
+    # Trees: tree rows + a scatter inside parks (seeded).
+    trees = []
+    for wy in ways.values():
+        if wy.get("tags", {}).get("natural") == "tree_row":
+            ln = LineString(coords(wy))
+            k = int(ln.length // 7)
+            for i in range(k + 1):
+                pt = ln.interpolate(i / max(k, 1), normalized=True)
+                if land.contains(pt) and not car.contains(pt) and not bld_union.contains(pt):
+                    trees += [r2(pt.x), r2(-pt.y)]
+    rng = np.random.default_rng(1453)
+    for pg in polys(park):
+        if pg.area < 60:
+            continue
+        nt = int(pg.area / 90)
+        minx, miny, maxx, maxy = pg.bounds
+        got = 0
+        for _ in range(nt * 8):
+            if got >= nt:
+                break
+            q = Point(rng.uniform(minx, maxx), rng.uniform(miny, maxy))
+            if pg.buffer(-1.5).contains(q):
+                trees += [r2(q.x), r2(-q.y)]
+                got += 1
+
+    # --- Quay (land/sea edge inside the frame) ---------------------------------
+    quay = []
+    edge = land.boundary.difference(frame.exterior.buffer(0.5))
+    for ln in getattr(edge, "geoms", [edge]):
+        if isinstance(ln, LineString) and ln.length > 2:
+            quay.append([c for x, y in ln.coords for c in (r2(x), r2(-y))])
+
+    # --- Street lighting -------------------------------------------------------
+    # Pole lamps on the pavement of the wider roads; on narrow streets without
+    # a pavement the light hangs on the nearest facade (wall lamp) instead.
+    from shapely.strtree import STRtree
+    bpolys = [Polygon([(b["p"][i], -b["p"][i + 1]) for i in range(0, len(b["p"]), 2)]) for b in blds]
+    btree = STRtree(bpolys)
+    pave_in = pavement.buffer(-0.3)
+    lamps, wall_lights, lit = [], [], []
+    for r in roads_out:
+        if r["k"] not in CAR:
+            continue
+        ln = LineString([(r["p"][i], -r["p"][i + 1]) for i in range(0, len(r["p"]), 2)])
+        spacing = 28.0 if r["k"] in ("primary", "secondary", "tertiary") else 36.0
+        d, side = spacing * 0.5, 1.0
+        while d < ln.length - 4:
+            pt = ln.interpolate(d)
+            q = ln.interpolate(min(ln.length, d + 1.0))
+            tx, ty = q.x - pt.x, q.y - pt.y
+            L = math.hypot(tx, ty) or 1.0
+            nx, ny = -ty / L * side, tx / L * side
+            d += spacing
+            side = -side
+            if any(math.hypot(pt.x - u, pt.y - v) < spacing * 0.6 for u, v in lit[-40:]):
+                continue
+            lp = Point(pt.x + nx * (r["w"] / 2 + 0.7), pt.y + ny * (r["w"] / 2 + 0.7))
+            if pave_in.contains(lp) and not bpolys[btree.nearest(lp)].buffer(0.9).contains(lp):
+                # piece +Z faces the road; output coords are (x, z = -y)
+                lamps += [r2(lp.x), r2(-lp.y), r2(math.degrees(math.atan2(-nx, ny)))]
+                lit.append((pt.x, pt.y))
+                continue
+            near = bpolys[btree.nearest(pt)]
+            if near.distance(pt) > r["w"] / 2 + 5:
+                continue
+            wp = near.exterior.interpolate(near.exterior.project(pt))
+            dx, dy = pt.x - wp.x, pt.y - wp.y
+            Ld = math.hypot(dx, dy) or 1.0
+            wall_lights += [r2(wp.x + dx / Ld * 0.45), 4.3, r2(-(wp.y + dy / Ld * 0.45))]
+            lit.append((pt.x, pt.y))
+
+    # --- Spawns ----------------------------------------------------------------
+    spawns = []
+    order = ["primary", "secondary", "tertiary", "residential"]
+    cand = sorted([r for r in roads_out if r["k"] in order], key=lambda r: order.index(r["k"]))
+    used = []
+    for r in cand:
+        pts = [(r["p"][i], r["p"][i + 1]) for i in range(0, len(r["p"]), 2)]
+        ln = LineString(pts)
+        if ln.length < 30:
+            continue
+        for f in (0.3, 0.7):
+            pt = ln.interpolate(f, normalized=True)
+            q = ln.interpolate(min(ln.length, ln.project(pt) + 2.0))
+            dx, dz = q.x - pt.x, q.y - pt.y
+            L = math.hypot(dx, dz) or 1.0
+            # right-hand traffic: offset to the right of the travel direction
+            off = r["w"] / 2 - 1.6
+            px, pz = pt.x - dz / L * off, pt.y + dx / L * off
+            if any(math.hypot(px - u, pz - v) < 25 for u, v in used):
+                continue
+            if not car.contains(Point(px, -pz)):
+                continue
+            used.append((px, pz))
+            spawns.append({"vehicle": FLEET[len(spawns) % len(FLEET)], "position": [r2(px), 0.0, r2(pz)],
+                           "yaw_degrees": r2(math.degrees(math.atan2(dx, dz)))})
+        if len(spawns) >= 24:
+            break
+
+    # Test-drive spawn first: a right-hand lane with ~110 m of straight, empty
+    # carriageway ahead (the smoke test accelerates, brakes, steers, reverses).
+    drive = None
+    for r in sorted(roads_out, key=lambda r: -r["w"]):
+        if r["k"] not in ("primary", "secondary", "tertiary") or drive:
+            continue
+        ln = LineString([(r["p"][i], -r["p"][i + 1]) for i in range(0, len(r["p"]), 2)])
+        for f in np.linspace(0.05, 0.6, 12):
+            pt = ln.interpolate(f, normalized=True)
+            q = ln.interpolate(min(ln.length, ln.project(pt) + 1.0))
+            tx, ty = q.x - pt.x, q.y - pt.y
+            L = math.hypot(tx, ty) or 1.0
+            tx, ty = tx / L, ty / L
+            off = max(0.0, r["w"] / 2 - 2.2)
+            sx, sy = pt.x + ty * off, pt.y - tx * off
+            lane = LineString([(sx - tx * 8, sy - ty * 8), (sx + tx * 110, sy + ty * 110)]).buffer(2.2)
+            if car.contains(lane):
+                drive = ({"vehicle": FLEET[0], "position": [r2(sx), 0.0, r2(-sy)],
+                          "yaw_degrees": r2(math.degrees(math.atan2(tx, -ty)))}, lane)
+                break
+    if drive:
+        spawns = [drive[0]] + [sp for sp in spawns
+                               if not drive[1].buffer(4).contains(Point(sp["position"][0], -sp["position"][2]))][:23]
+        for k, sp in enumerate(spawns):
+            sp["vehicle"] = FLEET[k % len(FLEET)]
+
+    # Player spawn: next to Galata Tower if present, else map centre on land.
+    ps = [0.0, 0.0]
+    gt = [b for b in blds if b["k"] == "galata_tower"]
+    cands = []
+    if gt:
+        c = Polygon([(gt[0]["p"][i], -gt[0]["p"][i + 1]) for i in range(0, len(gt[0]["p"]), 2)]).centroid
+        cands = [Point(c.x + 14 * math.cos(t), c.y + 14 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 24)]
+    cands.append(land.representative_point())
+    for q in cands:
+        if pavement.contains(q) and not bld_union.buffer(1.0).contains(q):
+            ps = [q.x, -q.y]
+            break
+
+    # Spawn facing: the direction with the longest free walk on open ground.
+    open_ground = pavement.union(walk).difference(bld_union.buffer(0.8))
+    best_yaw, best_len = 0.0, -1.0
+    for t in np.linspace(0, 2 * math.pi, 36, endpoint=False):
+        dx, dy = math.cos(t), math.sin(t)
+        run = 0.0
+        while run < 20 and open_ground.contains(Point(ps[0] + dx * (run + 1), -ps[1] + dy * (run + 1))):
+            run += 1
+        if run > best_len:
+            best_len, best_yaw = run, math.degrees(math.atan2(dx, -dy))
+
+    # --- Test anchors (gameplay smoke test) -----------------------------------
+    # kerb: asphalt point next to a pavement, walking direction onto it;
+    # sprint: straight, empty stretch of a main road; boundary: land point
+    # 4 m inside the east edge with nothing between it and the edge.
+    obstacles = bld_union.union(unary_union([Point(trees[i], -trees[i + 1]).buffer(1.2) for i in range(0, len(trees), 2)]))
+    obstacles = obstacles.union(unary_union([Point(lamps[i], -lamps[i + 1]).buffer(1.0) for i in range(0, len(lamps), 3)]))
+    obstacles = obstacles.union(unary_union([Point(sp["position"][0], -sp["position"][2]).buffer(4.0) for sp in spawns]))
+    anchors = {}
+    for r in roads_out:
+        if r["k"] not in ("primary", "secondary") or "kerb" in anchors and "sprint" in anchors:
+            continue
+        ln = LineString([(r["p"][i], -r["p"][i + 1]) for i in range(0, len(r["p"]), 2)])
+        for f in np.linspace(0.15, 0.85, 8):
+            pt = ln.interpolate(f, normalized=True)
+            q = ln.interpolate(min(ln.length, ln.project(pt) + 1.0))
+            tx, ty = q.x - pt.x, q.y - pt.y
+            L = math.hypot(tx, ty) or 1.0
+            tx, ty = tx / L, ty / L
+            nx, ny = -ty, tx
+            if "kerb" not in anchors:
+                a0 = Point(pt.x + nx * (r["w"] / 2 - 1.2), pt.y + ny * (r["w"] / 2 - 1.2))
+                a1 = Point(pt.x + nx * (r["w"] / 2 + 3.5), pt.y + ny * (r["w"] / 2 + 3.5))
+                path = LineString([a0, a1]).buffer(0.6)
+                if car.contains(a0) and pave_in.contains(a1) and not path.intersects(obstacles):
+                    anchors["kerb"] = {"position": [r2(a0.x), 0.0, r2(-a0.y)],
+                                       "yaw_degrees": r2(math.degrees(math.atan2(nx, -ny))),
+                                       "kerb_line": [r2(pt.x + nx * r["w"] / 2), r2(-(pt.y + ny * r["w"] / 2))]}
+            if "sprint" not in anchors:
+                b0 = Point(pt.x, pt.y)
+                b1 = Point(pt.x + tx * 26, pt.y + ty * 26)
+                path = LineString([b0, b1]).buffer(1.0)
+                if car.buffer(-0.2).contains(path) and not path.intersects(obstacles):
+                    anchors["sprint"] = {"position": [r2(b0.x), 0.0, r2(-b0.y)],
+                                         "yaw_degrees": r2(math.degrees(math.atan2(tx, -ty)))}
+    # Edges in shapely coords (y = north): try east, west, north, south.
+    edges = [((1, 0), x1, 90.0), ((-1, 0), x0, -90.0), ((0, 1), y1, 180.0), ((0, -1), y0, 0.0)]
+    for (ux, uy), edge, yaw in edges:
+        lo, hi = (y0, y1) if ux else (x0, x1)
+        for t in np.linspace(lo + 40, hi - 40, 300):
+            ex, ey = (edge, t) if ux else (t, edge)
+            p0 = Point(ex - ux * 4, ey - uy * 4)
+            path = LineString([(ex - ux * 7, ey - uy * 7), (ex - ux * 1.5, ey - uy * 1.5)]).buffer(0.6)
+            if land.buffer(-0.3).contains(path) and not path.intersects(obstacles):
+                anchors["boundary"] = {"position": [r2(p0.x), 0.0, r2(-p0.y)], "yaw_degrees": yaw,
+                                       "axis": [ux, -uy], "edge": r2(edge if ux else -edge)}
+                break
+        if "boundary" in anchors:
+            break
+
+    out = {
+        "id": a.id,
+        "name": a.name,
+        "source": "OpenStreetMap",
+        "attribution": "© OpenStreetMap contributors (ODbL)",
+        "origin": {"lat": proj.lat0, "lon": proj.lon0},
+        "bounds": {"min": [r2(x0), r2(-y1)], "max": [r2(x1), r2(-y0)]},
+        "kerb": KERB,
+        "ground": {"pavement": tri_layer(pavement), "asphalt": tri_layer(car), "pedestrian": tri_layer(walk),
+                   "park": tri_layer(park)},
+        "sea": tri_layer(frame.difference(land), 1.0),
+        "curbs": rings_of(car),
+        "quay": quay,
+        "buildings": blds,
+        "roads": roads_out,
+        "trees": trees,
+        "lamps": lamps,
+        "wall_lights": wall_lights,
+        "player_spawn": {"position": [r2(ps[0]), 0.2, r2(ps[1])], "yaw_degrees": r2(best_yaw)},
+        "test_anchors": anchors,
+        "vehicle_spawns": spawns,
+    }
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"lamps={len(lamps) // 3} wall_lights={len(wall_lights) // 3} buildings={len(blds)} roads={len(roads_out)} trees={len(trees) // 2} spawns={len(spawns)} "
+          f"land={land.area / 1e6:.2f}km2 sea={frame.difference(land).area / 1e6:.2f}km2 "
+          f"asphalt={car.area / 1e3:.0f}k m2 kinds={sorted({b['k'] for b in blds})}")
+
+
+if __name__ == "__main__":
+    main()

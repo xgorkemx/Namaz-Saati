@@ -1,18 +1,39 @@
 {
- "world_name": "Port Solano",
+ "world_name": "İstanbul",
  "version": 1,
  "units": "meters; X = east, Z = south (Godot -Z is north)",
  "streaming": {
-  "load_distance": 300.0,
-  "unload_distance": 450.0,
+  "load_distance": 1200.0,
+  "unload_distance": 1500.0,
   "update_interval": 0.5
  },
  "regions": [
   {
+   "id": "istanbul_beyoglu",
+   "name": "Beyoğlu — Galata — Karaköy",
+   "district": "Beyoğlu",
+   "enabled": true,
+   "scene": "res://scenes/world/regions/istanbul_beyoglu.tscn",
+   "data": "res://data/regions/istanbul_beyoglu.json",
+   "bounds": {
+    "min": [
+     -923.74,
+     -995.17
+    ],
+    "max": [
+     923.74,
+     995.17
+    ]
+   },
+   "neighbors": [],
+   "connections": [],
+   "notes": "OpenStreetMap verisinden 1:1 ölçekli (© OpenStreetMap contributors, ODbL). Kaynak kutu 41.0205–41.0385 N, 28.968–28.990 E; tools/osm/osm_to_region.py ile üretilir. Arazi şimdilik düz."
+  },
+  {
    "id": "downtown_core",
    "name": "Downtown — Solano Merkez",
    "district": "downtown",
-   "enabled": true,
+   "enabled": false,
    "scene": "res://scenes/world/regions/downtown_core.tscn",
    "data": "res://data/regions/downtown_core.json",
    "bounds": {
@@ -189,13 +210,13 @@
      "connects_to": "beach_south"
     }
    ],
-   "notes": "Aşama 1: 3x3 kavşak ızgarası, 4 şeritli caddeler, 12 bağlantı noktası."
+   "notes": "Aşama 1: 3x3 kavşak ızgarası, 4 şeritli caddeler, 12 bağlantı noktası. (Port Solano haritası; İstanbul haritası ana harita olduğu için kapalı — enabled=true ile geri açılır.)"
   },
   {
    "id": "commercial_east",
    "name": "Doğu Çarşı — Ticaret Bölgesi",
    "district": "commercial",
-   "enabled": true,
+   "enabled": false,
    "bounds": {
     "min": [
      111,
@@ -212,7 +233,7 @@
     "residential_north",
     "beach_south"
    ],
-   "notes": "Aşama 2 genişlemesi. Batı kenarı dt_east_* bağlantılarıyla Downtown'a açılır. Ana caddeler x=144/288 (4 şerit), ara sokaklar x=216/360 (2 şerit).",
+   "notes": "Aşama 2 genişlemesi. Batı kenarı dt_east_* bağlantılarıyla Downtown'a açılır. Ana caddeler x=144/288 (4 şerit), ara sokaklar x=216/360 (2 şerit). (Port Solano haritası; İstanbul haritası ana harita olduğu için kapalı — enabled=true ile geri açılır.)",
    "scene": "res://scenes/world/regions/commercial_east.tscn",
    "data": "res://data/regions/commercial_east.json",
    "connections": [
@@ -585,5 +606,6 @@
    ],
    "notes": "Planlı. Kırsal bölge."
   }
- ]
+ ],
+ "start_region": "istanbul_beyoglu"
 }
