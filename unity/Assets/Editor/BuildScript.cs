@@ -80,9 +80,9 @@ namespace PortSolano.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         }
 
-        static void Build(string output)
+        static void Build(string output, BuildTarget target = BuildTarget.StandaloneWindows64)
         {
-            if (!output.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            if (target == BuildTarget.StandaloneWindows64 && !output.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 output = Path.Combine(output, "PortSolano.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             CopyData();
@@ -92,7 +92,7 @@ namespace PortSolano.EditorTools
             {
                 scenes = new[] { ScenePath },
                 locationPathName = output,
-                target = BuildTarget.StandaloneWindows64,
+                target = target,
                 targetGroup = BuildTargetGroup.Standalone,
                 options = BuildOptions.None,
             };
@@ -108,6 +108,27 @@ namespace PortSolano.EditorTools
         public static void BuildWindowsMenu()
         {
             Build(Path.Combine(RepoRoot, "build", "StandaloneWindows64", "PortSolano.exe"));
+        }
+
+        /// Linux player used for the automated screenshot test (--shots).
+        public static void BuildLinux()
+        {
+            try
+            {
+                string output = Arg("-customBuildPath");
+                if (string.IsNullOrEmpty(output))
+                    output = Path.Combine(RepoRoot, "build", "StandaloneLinux64", "PortSolano.x86_64");
+                Build(output, BuildTarget.StandaloneLinux64);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[PortSolano] " + e);
+                if (Application.isBatchMode)
+                    EditorApplication.Exit(1);
+                throw;
+            }
+            if (Application.isBatchMode)
+                EditorApplication.Exit(0);
         }
 
         /// Command line / CI: -executeMethod PortSolano.EditorTools.BuildScript.BuildWindows

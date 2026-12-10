@@ -18,6 +18,12 @@ namespace PortSolano
         {
             if (Game.Instance != null)
                 return;
+            Debug.Log("[PortSolano] bootstrap " + Game.Version);
+            foreach (string a in Environment.GetCommandLineArgs())
+            {
+                if (a == "--shots")
+                    Application.runInBackground = true;     // test windows have no focus
+            }
             var go = new GameObject("PortSolano");
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<Game>();
@@ -59,7 +65,16 @@ namespace PortSolano
             QualitySettings.shadowDistance = 220f;
             QualitySettings.shadowCascades = 4;
             QualitySettings.shadowResolution = UnityEngine.ShadowResolution.VeryHigh;
+            if (!string.IsNullOrEmpty(Arg("--shots")))
+            {
+                // automated test on a software renderer: no vsync, cheap shadows
+                QualitySettings.vSyncCount = 0;
+                QualitySettings.antiAliasing = 0;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Medium;
+            }
             SetupSky();
+            Debug.Log("[PortSolano] loading " + RegionId);
             // show the loading text for a frame before the blocking load
             yield return null;
             yield return null;
@@ -78,6 +93,73 @@ namespace PortSolano
                 yield break;
             loaded = true;
             SetPaused(false);
+            string shots = Arg("--shots");
+            if (!string.IsNullOrEmpty(shots))
+                StartCoroutine(AutoTest(shots));
+        }
+
+        static string Arg(string name)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == name)
+                    return args[i + 1];
+            }
+            return null;
+        }
+
+        /// --shots <folder>: walks and sprints for a few seconds, logs the
+        /// result, saves screenshots from several viewpoints and quits.
+        IEnumerator AutoTest(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var orbit = cam.GetComponent<OrbitCamera>();
+            for (int i = 0; i < 90; i++)
+                yield return null;
+            Vector3 p0 = player.transform.position;
+            Debug.Log(string.Format("[PortSolano][test] spawn pos={0} grounded={1}", p0.ToString("F2"), player.Grounded));
+            yield return Shot(dir, "01_spawn");
+
+            player.testWish = player.transform.forward;
+            float t = 0f;
+            while (t < 4f) { t += Time.deltaTime; yield return null; }
+            Vector3 p1 = player.transform.position;
+            Debug.Log(string.Format("[PortSolano][test] walk 4s moved={0:F2} m (expected about {1:F1}) grounded={2}",
+                Vector3.Distance(p0, p1), 4f * player.walkSpeed, player.Grounded));
+            player.testSprint = true;
+            t = 0f;
+            while (t < 3f) { t += Time.deltaTime; yield return null; }
+            Vector3 p2 = player.transform.position;
+            Debug.Log(string.Format("[PortSolano][test] sprint 3s moved={0:F2} m (expected about {1:F1}) pos={2}",
+                Vector3.Distance(p1, p2), 3f * player.sprintSpeed, p2.ToString("F2")));
+            player.testWish = Vector3.zero;
+            player.testSprint = false;
+            yield return Shot(dir, "02_after_walk");
+
+            orbit.enabled = false;
+            Vector3 c = player.transform.position;
+            Vector3[] eyes =
+            {
+                c + new Vector3(-90f, 80f, -90f), c + new Vector3(140f, 45f, 60f),
+                c + new Vector3(8f, 2.2f, 14f), c + new Vector3(-400f, 260f, 300f),
+            };
+            for (int i = 0; i < eyes.Length; i++)
+            {
+                cam.transform.position = eyes[i];
+                cam.transform.LookAt(c + Vector3.up * 3f);
+                yield return Shot(dir, "0" + (i + 3) + "_view");
+            }
+            Debug.Log(string.Format("[PortSolano][test] done fps={0:F1}", fps));
+            Application.Quit();
+        }
+
+        IEnumerator Shot(string dir, string name)
+        {
+            yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+            yield return null;
+            yield return null;
         }
 
         Light sun;

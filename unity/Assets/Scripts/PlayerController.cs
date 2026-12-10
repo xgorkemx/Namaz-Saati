@@ -16,9 +16,15 @@ namespace PortSolano
         public float acceleration = 14f;
         public float turnSpeed = 10f;
 
+        /// Automated test: walk in this world direction instead of reading the keyboard.
+        public Vector3 testWish;
+        public bool testSprint;
+
         CharacterController cc;
         Vector3 planar;
         float vy;
+
+        public bool Grounded { get { return cc != null && cc.isGrounded; } }
 
         void Awake()
         {
@@ -65,6 +71,12 @@ namespace PortSolano
                     Respawn();
                     return;
                 }
+            }
+
+            if (testWish.sqrMagnitude > 0.01f)
+            {
+                wish = testWish.normalized;
+                target = testSprint ? sprintSpeed : walkSpeed;
             }
 
             float accel = cc.isGrounded ? acceleration : acceleration * 0.35f;

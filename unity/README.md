@@ -47,8 +47,11 @@ derle* depo kökünde `build/StandaloneWindows64/PortSolano.exe` üretir.
 
 ## Durum
 
-Bu aşamadaki C# ve shader kodu Unity Editor olmadan yazıldı; ilk derleme
-GitHub Actions üzerinde yapılana kadar **derlenmiş ve denenmiş değildir**.
-Çatı üçgenleme algoritması 4.767 bina taban izi üzerinde ayrıca doğrulandı.
+Unity 6000.3.30f1 ile Windows ve Linux için derlendi (0 hata, 0 uyarı).
+Linux derlemesi yazılım çizicide çalıştırılıp denendi: bölge 0,8 sn'de
+yükleniyor, karakter zeminde duruyor ve yürüyor, ekran görüntüleri alındı
+(`PortSolano.x86_64 --shots <klasör>`). Windows `.exe` bu ortamda
+çalıştırılamadı; GitHub Actions (GameCI) derlemesi de gizli değerler
+eklenmediği için henüz hiç çalışmadı.
 
 Harita verisi: © OpenStreetMap katkıcıları (ODbL). Arazi: Copernicus GLO-30.
