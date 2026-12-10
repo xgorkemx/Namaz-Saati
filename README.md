@@ -99,6 +99,8 @@ menü kapanır, oyun ve fare kontrolü geri gelir. Sekmeler: **HARİTA** (ilk a�
   hıza duyarlı direksiyon, el freniyle kaydırma, aerodinamik sürtünme vardır.
   Ayrıca far, fren ve stop lambaları, prosedürel motor/lastik/korna sesi, çarpma hasarı, duman ve motor arızası bulunur.
   Ölçülen değerler: 0–100 km/s yaklaşık 8.4 s; 120 km/s'ten fren mesafesi yaklaşık 64 m.
+  Lastik tutuşu gerçek asfalt değerlerindedir (`friction_slip` ≈ 0.95–1.25): araç virajda en fazla ~1–1.3 g
+  yanal ivmeyle kayar, devrilmez (tam direksiyonda 20–110 km/s, gövde yatışı 2–6°).
 - **Harita sınırları:** Görünmez fiziksel duvarlar vardır; komşu bölgelere giden 12 bağlantı yolu "yol kapalı" bariyerleriyle biter.
   Ek olarak `WorldManager` güvenlik ağı, sınır dışına çıkan veya dünyadan düşen oyuncuyu geri döndürür.
 - **Kayıt sistemi:** JSON tabanlıdır (`user://saves/`). `persist` grubundaki her nesne kendi durumunu kaydeder.
@@ -373,6 +375,9 @@ godot --headless --path . res://scenes/tests/npc_damage_test.tscn
 godot --path . -- --autotest --no-mouse-capture --shots=/tmp/shots
 # Araç sürüş testi (sürüş yüksekliği, 0-100, fren mesafesi, geri vites; varsayılan sedan):
 godot --headless --path . res://scenes/tests/vehicle_handling_test.tscn -- --vehicle=res://data/vehicles/vento_r.tres
+# Viraj / devrilme testi (20–110 km/s, tam sol ve sağ direksiyon 4 sn; devrilirse çıkış kodu 1;
+# --set=friction_slip:1.1 gibi değerlerle ayar denemesi yapılabilir):
+godot --headless --path . res://scenes/tests/vehicle_handling_test.tscn -- --turn --vehicle=res://data/vehicles/sedan.tres
 # Yeni araçların oyun içi ekran görüntüleri (çapraz, jant, kabin, akşam farlar, sürüş, kaput kamerası):
 godot --path . -- --carshots=/tmp/cars --no-mouse-capture --no-npcs
 # Karakterin oyun içi ekran görüntüleri (çapraz, arka, yüz, ayakkabı, koşu, nişan):

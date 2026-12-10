@@ -70,8 +70,11 @@ extends Resource
 @export var suspension_max_force := 9000.0
 @export var damping_compression := 1.6
 @export var damping_relaxation := 2.1
-@export var friction_slip := 3.2
-@export var rear_handbrake_slip := 1.15
+## Tyre grip (Godot caps the tyre impulse at grip × wheel load, so this is
+## roughly the friction coefficient: ~1.0 street tyres on dry asphalt). Much
+## higher values let a car corner at 2–3 g, past its rollover limit.
+@export var friction_slip := 1.0
+@export var rear_handbrake_slip := 0.45
 @export var roll_influence := 0.12
 
 @export_group("Damage")

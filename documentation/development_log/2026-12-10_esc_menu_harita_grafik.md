@@ -45,3 +45,16 @@
 - Shader `TIME` kullanan animasyonlar (su, bayrak) duraklatmada akmaya devam eder.
 - Çözünürlük seçimi yalnız pencereli modda geçerli; kenarlıksız ve tam ekran masaüstü çözünürlüğünü kullanır.
 - OYUN sekmesindeki diğer bölümler (ses, kontrol ayarları) henüz yok.
+
+## Düzeltme: araç virajda hemen devriliyordu
+- Şikâyet: sağa veya sola dönerken araba hemen ters dönüyor.
+- Yeniden üretme: `vehicle_handling_test --turn` (yeni mod) — dört aracın hepsi 35 km/s'te tam direksiyonda
+  devrildi; ölçülen yanal ivme 20–57 m/s² (2–6 g).
+- Kök neden: `friction_slip` 3.2–4.0. Godot'nun VehicleBody3D'si lastik itkisini tutuş × tekerlek yükü ile sınırlar,
+  yani bu değer kabaca sürtünme katsayısıdır; gerçek asfaltın ~3 katı tutuş aracın devrilme eşiğini
+  (iz genişliği / ağırlık merkezi yüksekliği ≈ 2 g) aşıyordu, araç kaymak yerine takla atıyordu.
+  Deneme: yalnız sedanın tutuşu 1.1'e indirildiğinde 12 denemenin hiçbirinde devrilme olmadı (önce 7/12).
+- Düzeltme: tutuş sedan 1.0, Aurora GT 1.15, Terra EV 0.95, Vento R 1.25; el freni arka tutuşu buna göre
+  0.42–0.55 (eskiden normal tutuştan düşük olmak için 1.15–1.25 idi).
+- Sonuç: 4 araç × 6 hız × 2 yön = 48 viraj denemesinde devrilme yok; yanal ivme 6–13 m/s², gövde yatışı 2–6°.
+  Düz yolda hızlanma ve fren mesafesi değişmedi (sedan 0–100 8.37 s, 120'den fren 63.9 m — eskisiyle aynı).
