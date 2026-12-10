@@ -1,25 +1,40 @@
-# Port Solano — Unity sürümü (aşama U0)
+# Port Solano — Unity sürümü (aşama U1)
 
 Godot projesinin Unity'ye taşınan sürümü. Unity 6.3 LTS (6000.3.30f1), yerleşik
 (Built-in) çizim hattı. Sahne, prefab ya da elle yazılmış Unity YAML dosyası
-yoktur: oyun çalışırken `Assets/Scripts/Game.cs` her şeyi koddan kurar ve
-bölge verisini depo kökündeki `data/regions/` klasöründen alır (derleme
-sırasında `Assets/StreamingAssets/regions/` içine kopyalanır).
+yoktur: oyun çalışırken `Assets/Scripts/Game.cs` her şeyi koddan kurar.
+Derleme betiği (`Assets/Editor/BuildScript.cs`) bölge verisini depo kökündeki
+`data/regions/` klasöründen `Assets/StreamingAssets/regions/` içine, modelleri
+de `assets/` klasöründen `Assets/Resources/Imported/` içine kopyalar (ikisi de
+depoya eklenmez). glTF/GLB dosyalarını `com.unity.cloud.gltfast` paketi içe
+aktarır.
 
-## U0'da olanlar
+## U1'de olanlar
 
 - Beyoğlu — Galata — Karaköy bölgesi: gerçek yükseklikli arazi, asfalt, şerit
-  çizgileri, kaldırım, yaya alanları, parklar, bordürler, rıhtım, deniz.
-- 4.767 bina: taban izinden yükseltilmiş gövde + düz çatı; pencere ızgarası
-  shader ile çizilir (`Assets/Resources/Shaders/CityLit.shader`).
-- Yürüyen karakter (şimdilik kapsül): varsayılan yürüme, Shift koşu, Alt hafif
-  koşu, Boşluk zıplama; fare ile dönen takip kamerası; Esc menüsü.
+  çizgileri, kaldırım, yaya alanları, parklar, bordürler, rıhtım, deniz,
+  köprüler (tabliye, kaldırım, korkuluk, ayaklar).
+- Binalar: sokağa bakan duvarlarda Blender cephe seti (kemerli pencereler,
+  balkonlar, cumbalar, panjurlar, dükkân vitrinleri; GPU örneklemesiyle
+  çizilir, `KitRenderer.cs` + `FacadeKit.shader`), arka ve yan duvarlarda
+  perdeli/kayıtlı pencere ızgarası (`CityLit.shader`).
+- Bina ayrıntıları (`BuildingDetails.cs`): çatı hizasında profilli saçak
+  (korniş), zemin kat üstünde dükkân saçağı ya da kat silmesi, geri çekilmiş
+  çatı katları, çatılarda çanak anten, güneş enerjili su ısıtıcı, baca, TV
+  anteni ve su deposu; kiremit desenli kırma çatılar ve bacaları; duvarlarda
+  sıva lekeleri ve yağmur izleri.
+- Camiler (kubbe, kasnak, alem, minareler), Galata Kulesi'nin külahı.
+- Sokak ağaçları ve sokak lambaları (hazır modeller).
+- Karakter modeli (Blender'da yapılan kadın karakter) ve Universal Animation
+  Library animasyonları: bekleme, yürüme, hafif koşu, koşu, havada
+  (`CharacterAnimator.cs`). Varsayılan yürüme, Shift koşu, Alt hafif koşu,
+  Boşluk zıplama; fare ile dönen takip kamerası; Esc menüsü.
 
-## U0'da olmayanlar (sonraki aşamalar)
+## U1'de olmayanlar (sonraki aşamalar)
 
-Blender cephe seti (balkon, cumba, kemer), kırma çatılar, kubbeler ve
-minareler, köprüler, ağaçlar ve sokak lambaları, gece/gündüz, karakter modeli
-ve animasyonları, araçlar, silahlar, harita, diğer beş bölge, ses.
+Araçlar (U2), silahlar ve ayarlar menüsü (U3), gece/gündüz, isimli dükkân
+tabelaları, çamaşır ipleri ve bayraklar, harita, diğer beş bölge, ses, araç
+ve yaya trafiği.
 
 ## Derleme (bilgisayara Unity Editor kurmadan)
 

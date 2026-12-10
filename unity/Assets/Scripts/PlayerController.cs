@@ -25,6 +25,7 @@ namespace PortSolano
         float vy;
 
         public bool Grounded { get { return cc != null && cc.isGrounded; } }
+        public float PlanarSpeed { get { return planar.magnitude; } }
 
         void Awake()
         {

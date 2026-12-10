@@ -16,6 +16,29 @@ namespace PortSolano.EditorTools
     {
         const string ScenePath = "Assets/Scenes/Main.unity";
         static readonly string[] RegionFiles = { "istanbul_beyoglu.json" };
+        // repository path -> file name under Assets/Resources/Imported
+        static readonly string[][] Models =
+        {
+            new[] { "assets/models/buildings/facade_kit.glb", "facade_kit.glb" },
+            new[] { "assets/characters/solano_female/solano_female.glb", "character/solano_female.glb" },
+            new[] { "assets/animations/universal_animation_library/UAL1_Standard.glb", "anim/UAL1_Standard.glb" },
+            new[] { "assets/vegetation/quaternius_nature/CommonTree_1.gltf", "nature/CommonTree_1.gltf" },
+            new[] { "assets/vegetation/quaternius_nature/CommonTree_1.bin", "nature/CommonTree_1.bin" },
+            new[] { "assets/vegetation/quaternius_nature/CommonTree_2.gltf", "nature/CommonTree_2.gltf" },
+            new[] { "assets/vegetation/quaternius_nature/CommonTree_2.bin", "nature/CommonTree_2.bin" },
+            new[] { "assets/vegetation/quaternius_nature/CommonTree_3.gltf", "nature/CommonTree_3.gltf" },
+            new[] { "assets/vegetation/quaternius_nature/CommonTree_3.bin", "nature/CommonTree_3.bin" },
+            new[] { "assets/vegetation/quaternius_nature/CommonTree_5.gltf", "nature/CommonTree_5.gltf" },
+            new[] { "assets/vegetation/quaternius_nature/CommonTree_5.bin", "nature/CommonTree_5.bin" },
+            new[] { "assets/vegetation/quaternius_nature/Bark_NormalTree.png", "nature/Bark_NormalTree.png" },
+            new[] { "assets/vegetation/quaternius_nature/Bark_NormalTree_Normal.png", "nature/Bark_NormalTree_Normal.png" },
+            new[] { "assets/vegetation/quaternius_nature/Leaves_NormalTree_C.png", "nature/Leaves_NormalTree_C.png" },
+            new[] { "assets/props/polyhaven/street_lamp_01/street_lamp_01_1k.gltf", "street_lamp_01/street_lamp_01_1k.gltf" },
+            new[] { "assets/props/polyhaven/street_lamp_01/street_lamp_01.bin", "street_lamp_01/street_lamp_01.bin" },
+            new[] { "assets/props/polyhaven/street_lamp_01/textures/street_lamp_01_diff_1k.jpg", "street_lamp_01/textures/street_lamp_01_diff_1k.jpg" },
+            new[] { "assets/props/polyhaven/street_lamp_01/textures/street_lamp_01_nor_gl_1k.jpg", "street_lamp_01/textures/street_lamp_01_nor_gl_1k.jpg" },
+            new[] { "assets/props/polyhaven/street_lamp_01/textures/street_lamp_01_arm_1k.jpg", "street_lamp_01/textures/street_lamp_01_arm_1k.jpg" },
+        };
 
         static string ProjectRoot
         {
@@ -53,7 +76,35 @@ namespace PortSolano.EditorTools
                 File.Copy(from, Path.Combine(dst, file), true);
                 Debug.Log("[PortSolano] copied " + from);
             }
+            // models imported by glTFast, loaded with Resources.Load at run time
+            string imported = Path.Combine(Application.dataPath, "Resources", "Imported");
+            Directory.CreateDirectory(imported);
+            foreach (string[] model in Models)
+            {
+                string from = Path.Combine(RepoRoot, model[0]);
+                if (!File.Exists(from))
+                    throw new FileNotFoundException("Model not found: " + from);
+                string to = Path.Combine(imported, model[1]);
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                File.Copy(from, to, true);
+            }
             AssetDatabase.Refresh();
+            CreateMaterials();
+        }
+
+        /// Materials that must exist as assets so their shader variants
+        /// (GPU instancing) are kept in the player build.
+        static void CreateMaterials()
+        {
+            const string path = "Assets/Resources/Imported/KitMaterial.mat";
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/Shaders/FacadeKit.shader");
+            if (shader == null)
+                throw new InvalidOperationException("FacadeKit.shader not found");
+            AssetDatabase.DeleteAsset(path);
+            var mat = new Material(shader);
+            mat.enableInstancing = true;
+            AssetDatabase.CreateAsset(mat, path);
+            AssetDatabase.SaveAssets();
         }
 
         static void PrepareScene()

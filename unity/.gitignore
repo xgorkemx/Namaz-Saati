@@ -19,3 +19,6 @@
 # Created by the build script
 /Assets/Scenes/
 /Assets/Scenes.meta
+# Models copied from ../assets and materials generated at build time
+/Assets/Resources/Imported/
+/Assets/Resources/Imported.meta

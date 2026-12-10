@@ -31,6 +31,7 @@ namespace PortSolano
         public string n;
         public float[] f;           // indices of street-facing edges
         public string r;            // roof kind ("hip")
+        public float[] ob;          // oriented box of the footprint: centre x, z, axis x, z, length, width
         public float hp;            // 1 = drawn from its 3D parts
     }
 
@@ -42,6 +43,13 @@ namespace PortSolano
         public string rs;
         public string c;
         public float pb = -1f;      // parent building index
+    }
+
+    public class BridgeData
+    {
+        public string k;            // road class
+        public float w = 6f;        // deck width
+        public float[] p;           // centre line, x, z pairs
     }
 
     public class SpawnData
@@ -62,6 +70,9 @@ namespace PortSolano
         public List<PartData> parts;
         public List<float[]> curbs;
         public List<float[]> quay;
+        public List<BridgeData> bridges;
+        public float[] trees;       // x, z pairs
+        public float[] lamps;       // x, z, yaw (degrees) triples
         public SpawnData player_spawn;
     }
 }
