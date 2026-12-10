@@ -296,6 +296,15 @@ Binalar kutu değildir: saçak kornişi, dükkân saçağı, köşe plastırlar�
 güneş enerjili su ısıtıcısı, baca ve TV anteni vardır. Dar sokaklarda karşılıklı çamaşır ipleri (rüzgârda sallanan
 çamaşırlar), balkonlarda gönderde Türk bayrakları ve bazı cephelerde asılı büyük bayraklar bulunur (bayrak,
 Türk Bayrağı Kanunu ölçüleriyle shader'da çizilir). Hepsi tohumlu kurallarla yerleşir, OSM verisi değildir.
+**Cephe seti (Blender):** Sokağa bakan cepheler artık boyalı düz duvar değil, Blender'da üretilen gerçek 3B
+modüllerden kurulur (`tools/blender/buildings/build_facade_kit.py` → `assets/models/buildings/facade_kit.glb`).
+12 mimari üslup vardır: Levanten neoklasik, art nouveau, ahşap Osmanlı evi, 1960 apartmanı, 1980 apartmanı,
+modern, taş han, tuğla, ofis, sıvalı sıra ev, neo-Osmanlı (sivri kemer + çini) ve brüt beton. Her üslubun zemin kat
+(dükkân, kapı, pencere) ve üst kat (iki pencere tipi, balkon, cumba) modülleri vardır: girintili pencereler,
+kasalar, denizlikler, söveler, kemerler, kepenkler, demir / cam / beton korkuluklu balkonlar, konsollar, klimalar.
+Her binanın üslubu, rengi, sütun ritmi (pencere / balkon / cumba) ve kapı yeri tohumundan seçilir; bina gerçek
+OSM planını ve yüksekliğini korur. Modüller MultiMesh ile 100 m'lik karolarda çizilir; uzakta (Görüş mesafesi
+ayarına göre 150–260 m) aynı duvar shader'lı düz cepheye geçer, "Düşük" görüş ayarında set kapalıdır.
 **Sürülebilir şehir:** Sokak ağı gerçek İstanbul planıdır ama araç yolları sürüş için genişletilmiştir. Her araç
 yolu en az iki şerittir (ara sokak 7 m, cadde 8–9 m, ana cadde / bulvar 11–15 m ve 3–4 şerit, otoyol 15,5 m ve
 4 şerit); tek yönlü ana caddeler 3 şeritlidir. Binalar yol kenarından en az 2,2 m (kaldırım payı) geri

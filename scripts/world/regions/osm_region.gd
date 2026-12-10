@@ -27,6 +27,29 @@ const FLOOR_H := 3.25
 const KIND_IDS := {"building": 0, "commercial": 1, "utility": 2, "mosque": 3, "church": 4, "galata_tower": 5, "minaret": 4}
 const DETAIL_RANGE := 320.0
 
+## Facade kit (Blender, tools/blender/buildings/build_facade_kit.py): one-bay
+## 3D modules instanced along the street walls near the camera. Beyond the
+## kit range the same walls are flat quads drawn by the facade shader.
+const KIT_SCENE := "res://assets/models/buildings/facade_kit.glb"
+const KIT_SHADER := preload("res://assets/materials/shaders/facade_kit.gdshader")
+const KIT_W := 3.0
+const KIT_HG := 3.75
+const KIT_TILE := 100.0
+## Kit range per view-distance setting (0 = kit off, flat facades only).
+const KIT_RANGES := [0.0, 150.0, 200.0, 260.0]
+const KIT_TYPES := ["u_a", "u_b", "u_balcony", "u_bay"]
+## Wall colours of the styles that are not plastered (others use PALETTE).
+const KIT_TINTS := {
+	"ahsap": [Color(0.72, 0.55, 0.3), Color(0.5, 0.2, 0.16), Color(0.45, 0.52, 0.56), Color(0.86, 0.84, 0.8),
+		Color(0.4, 0.28, 0.2), Color(0.36, 0.45, 0.36), Color(0.82, 0.68, 0.36), Color(0.62, 0.4, 0.3)],
+	"tugla": [Color(0.56, 0.26, 0.2), Color(0.62, 0.32, 0.22), Color(0.48, 0.24, 0.2), Color(0.66, 0.42, 0.3)],
+	"han": [Color(0.78, 0.74, 0.66), Color(0.7, 0.66, 0.6), Color(0.82, 0.76, 0.64), Color(0.66, 0.64, 0.6)],
+	"modern": [Color(0.9, 0.9, 0.88), Color(0.28, 0.29, 0.31), Color(0.78, 0.74, 0.68), Color(0.55, 0.57, 0.58),
+		Color(0.7, 0.5, 0.36)],
+	"ofis": [Color(0.7, 0.7, 0.68), Color(0.62, 0.64, 0.66), Color(0.76, 0.72, 0.66)],
+	"brutal": [Color(0.66, 0.65, 0.62), Color(0.6, 0.6, 0.58), Color(0.7, 0.67, 0.62)],
+}
+
 ## Istanbul plaster palette: cream, ochre, salmon, faded pink, pale yellow,
 ## stone grey, white, sage, terracotta, blue-grey.
 const PALETTE := [
@@ -108,6 +131,10 @@ var _street_walls: Array = [] # [a, c, nrm, base, eave, ground, seed, building i
 var laundry_spots: Array = []
 var _shop_fronts: Array = [] # [a, c, outward normal, ground, seed]
 var _night_pools: NightLightDecals
+static var _kit_meshes: Dictionary = {} # "style__module" -> Mesh
+var _kit: Dictionary = {} # Vector2i (KIT_TILE) -> {module name: PackedFloat32Array (MultiMesh buffer)}
+var _kit_nodes: Array[GeometryInstance3D] = [] # shown inside the kit range
+var _far_nodes: Array[GeometryInstance3D] = [] # flat facades shown beyond it
 # Terrain grid (output coords).
 var _th := PackedFloat32Array()
 var _tx0 := 0.0
@@ -143,15 +170,19 @@ func _build() -> void:
 	t = Time.get_ticks_usec()
 	_build_water()
 	_build_bridges()
+	_load_kit()
 	_build_buildings()
 	_build_parts()
 	_build_laundry_and_flags()
 	_flush_tiles()
+	_flush_kit()
 	stats["buildings_ms"] = _lap(t)
 	t = Time.get_ticks_usec()
 	_build_trees()
 	_build_lamps()
+	var tc := Time.get_ticks_usec()
 	_flush_collision()
+	stats["collision_ms"] = _lap(tc)
 	# Street life: simit carts, tea gardens, moored fishing boats.
 	stats["street_life"] = IstanbulPropsPlacer.populate(self, ctx.props_root)
 
@@ -161,9 +192,11 @@ func _build() -> void:
 		rect = definition.bounds
 	BoundaryBuilder.build(self, rect, 320.0, 2.0, BoundaryBuilder.open_edges_for(definition))
 
+	tc = Time.get_ticks_usec()
 	ctx.prop_batch.build(ctx.props_root, {"props_lamps": 280.0})
 	ctx.vegetation_batch.build(ctx.vegetation_root, {"veg_": 320.0})
 	CityLightingBuilder.new().build(ctx)
+	stats["batches_lights_ms"] = _lap(tc)
 	stats["props_ms"] = _lap(t)
 	stats["collision_shapes"] = ctx.collision.shape_count
 	stats["light_points"] = ctx.light_points.size()
@@ -537,7 +570,7 @@ func _facade_quad(ws: Surf, f: Facade, a0: Vector3, c0: Vector3, c1: Vector3, a1
 
 func _build_buildings() -> void:
 	var count := {"buildings": 0, "wall_quads": 0, "mosques": 0, "minarets": 0, "hip_roofs": 0, "cumbas": 0, "balconies": 0, "roof_tanks": 0,
-		"cornices": 0, "pilasters": 0, "penthouses": 0, "roof_clutter": 0}
+		"cornices": 0, "pilasters": 0, "penthouses": 0, "roof_clutter": 0, "kit_walls": 0, "kit_modules": 0}
 	var lead := _lead_material()
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = STONE
@@ -600,6 +633,21 @@ func _build_buildings() -> void:
 				tint = Color(0.62, 0.62, 0.6)
 		tint = tint.lerp(Color(0.5, 0.5, 0.5), fmod(seed * 7.3, 1.0) * 0.18)
 		var eave := maxf(base, hmax - 2.0) + body
+		# Facade kit: style, wall colour and the common vertical scale of its floors.
+		var style := ""
+		var kit_s := 1.0
+		var kit_floors := 0
+		if (kid == 0 or kid == 1) and not _kit_meshes.is_empty() and eave - base >= 3.0:
+			kit_floors = maxi(0, roundi((eave - base - KIT_HG) / FLOOR_H))
+			kit_s = (eave - base) / (KIT_HG + kit_floors * FLOOR_H)
+			style = _kit_style(kid, kit_floors + 1, area, seed)
+			if KIT_TINTS.has(style):
+				var tl: Array = KIT_TINTS[style]
+				tint = tl[int(seed * 7919.0) % tl.size()]
+				tint = tint.lerp(Color(0.5, 0.5, 0.5), fmod(seed * 7.3, 1.0) * 0.1)
+			# The palette is authored in sRGB; the wall shaders take linear colour.
+			tint = tint.srgb_to_linear()
+		var kit_door := true
 		var hip: bool = bd.get("r", "") == "hip"
 		var parapet := 0.0 if hip or kind == "galata_tower" or kind == "mosque" else 0.9
 		var f := Facade.new()
@@ -633,15 +681,40 @@ func _build_buildings() -> void:
 			var c0 := Vector3(c.x, _h2(c) - 0.6, c.y)
 			var c1 := Vector3(c.x, top, c.y)
 			var a1 := Vector3(a.x, top, a.y)
-			_facade_quad(ws, f, a0, c0, c1, a1, nrm, 0.0, len, len)
+			var kit_wall := style != "" and street.has(i) and len >= 1.9
+			if kit_wall:
+				# Always drawn: the stone base under the ground floor and the
+				# parapet band. Between them: kit modules near, a flat quad far,
+				# and a shadow-only quad (set back behind the window recesses).
+				var ab := Vector3(a.x, base, a.y)
+				var cb := Vector3(c.x, base, c.y)
+				var ae := Vector3(a.x, eave, a.y)
+				var ce := Vector3(c.x, eave, c.y)
+				_facade_quad(ws, f, a0, c0, cb, ab, nrm, 0.0, len, len)
+				if parapet > 0.0:
+					_facade_quad(ws, f, ae, ce, c1, a1, nrm, 0.0, len, len)
+				var kkey := Vector2i(floori(centroid.x / KIT_TILE), floori(centroid.y / KIT_TILE))
+				var back := -nrm * 0.05
+				_facade_quad(_surf("walls_far", kkey), f, ab + back, cb + back, ce + back, ae + back, nrm, 0.0, len, len)
+				var ext := Vector3(d.x, 0, d.y) * 0.35
+				back = -nrm * 0.34
+				var ss := _surf("walls_shadow", kkey)
+				ss.tri(ab + back - ext, cb + back + ext, ce + back + ext, nrm)
+				ss.tri(ab + back - ext, ce + back + ext, ae + back - ext, nrm)
+				count["kit_modules"] += _kit_wall(style, f, a, c, len, nrm, kit_s, kit_floors, kkey, i, kit_door)
+				count["kit_walls"] += 1
+				kit_door = false
+			else:
+				_facade_quad(ws, f, a0, c0, c1, a1, nrm, 0.0, len, len)
 			faces.append_array(PackedVector3Array([a0, c0, c1, a0, c1, a1]))
 			count["wall_quads"] += 1
 			if street.has(i) and (kid == 0 or kid == 1):
-				_street_details(f, a, c, len, nrm, eave, key, i, count)
+				if not kit_wall:
+					_street_details(f, a, c, len, nrm, eave, key, i, count)
 				_street_walls.append([a, c, nrm, base, eave, maxf(_h2(a), _h2(c)), fmod(seed * 131.0 + i * 0.381, 1.0), bi])
 				if shop > 0.5 and len > 2.0:
 					_shop_fronts.append([a, c, nrm, minf(_h2(a), _h2(c)), fmod(seed * 17.0 + i * 0.13, 1.0), base])
-				if kid == 0 and fmod(seed * 47.3, 1.0) < 0.45 and len > 4.0 and body > 9.0:
+				if kid == 0 and not kit_wall and fmod(seed * 47.3, 1.0) < 0.45 and len > 4.0 and body > 9.0:
 					_pilasters(a, c, len, nrm, maxf(_h2(a), _h2(c)), eave - (0.55 if parapet > 0.0 else 0.6), tint, key)
 					count["pilasters"] += 2
 		# Mouldings that break the extruded-box silhouette: a projecting
@@ -651,10 +724,11 @@ func _build_buildings() -> void:
 			count["cornices"] += 1
 			# Shop buildings: the concrete canopy (saçak) over the shop fronts;
 			# others: a string course.
+			var gtop := base + (KIT_HG * kit_s if style != "" else FLOOR_H * 1.15)
 			if shop > 0.5:
-				_ledge(pts, flip, base + 3.62, 0.62, 0.14, Color(0.62, 0.61, 0.58).lerp(tint, 0.25), key)
+				_ledge(pts, flip, gtop - 0.12, 0.62, 0.14, Color(0.62, 0.61, 0.58).lerp(tint, 0.25), key)
 			else:
-				_ledge(pts, flip, base + FLOOR_H * 1.15 + 0.02, 0.18, 0.24, tint.lerp(Color(0.9, 0.88, 0.84), 0.3) * 0.92, key)
+				_ledge(pts, flip, gtop + 0.02, 0.18, 0.24, tint.lerp(Color(0.9, 0.88, 0.84), 0.3) * 0.92, key)
 		# Roof.
 		if kind == "galata_tower":
 			pass
@@ -702,6 +776,148 @@ func _build_buildings() -> void:
 				_add_galata_roof(pts, centroid, base + body, lead, stone)
 
 	stats.merge(count)
+
+
+# --- Facade kit -------------------------------------------------------------------
+
+static func _load_kit() -> void:
+	if not _kit_meshes.is_empty() or not ResourceLoader.exists(KIT_SCENE):
+		return
+	var scene: PackedScene = load(KIT_SCENE)
+	if scene == null:
+		return
+	var root := scene.instantiate()
+	var mat := ShaderMaterial.new()
+	mat.shader = KIT_SHADER
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for si in mi.mesh.get_surface_count():
+			mi.mesh.surface_set_material(si, mat)
+		_kit_meshes[String(mi.name)] = mi.mesh
+	root.free()
+
+
+## Architectural style of one building (stable: from its seed, size and use).
+func _kit_style(kind_id: int, storeys: int, area: float, seed: float) -> String:
+	var pool: Array
+	if storeys <= 3 and area < 170.0:
+		pool = ["ahsap", "ahsap", "sivali", "sivali", "tugla", "neoosmanli", "levanten", "ahsap"]
+	elif kind_id == 1:
+		pool = ["han", "han", "ofis", "modern", "levanten", "artnouveau", "brutal", "apartman80"]
+	elif storeys >= 8:
+		pool = ["ofis", "modern", "apartman80", "apartman60", "brutal", "modern", "apartman80"]
+	else:
+		pool = ["levanten", "levanten", "artnouveau", "apartman60", "apartman60", "apartman80", "apartman80",
+			"sivali", "sivali", "neoosmanli", "tugla", "modern", "han", "artnouveau"]
+	return pool[int(fmod(seed * 53.17, 1.0) * pool.size()) % pool.size()]
+
+
+func _kit_hash(i: int, j: int, seed: float) -> float:
+	var v := sin(float(i) * 12.9898 + float(j) * 78.233 + seed * 437.58) * 43758.5453
+	return v - floorf(v)
+
+
+## Instances the kit modules of one street wall (a -> c, outward `nrm`).
+## Columns keep one type over the height (window / balcony / bay window), in a
+## symmetric rhythm picked per wall. Returns the number of modules.
+func _kit_wall(style: String, f: Facade, a: Vector2, c: Vector2, len: float, nrm: Vector3, scale_y: float,
+		floors: int, kkey: Vector2i, edge: int, door: bool) -> int:
+	var bays := maxi(1, roundi(len / KIT_W))
+	var sx := len / (bays * KIT_W)
+	# Modules run from c towards a so that (x, up, outward) is right-handed.
+	var dir := Vector3(a.x - c.x, 0, a.y - c.y) / len
+	var has_bal := _kit_meshes.has(style + "__u_balcony")
+	var has_bay := _kit_meshes.has(style + "__u_bay")
+	var h := fmod(f.seed * 113.0 + edge * 0.618, 1.0)
+	var mode := int(h * 5.0)
+	var mid := (bays - 1) / 2
+	var cols := PackedInt32Array()
+	cols.resize(bays)
+	for i in bays:
+		var m := mini(i, bays - 1 - i)
+		var t := 0
+		match mode:
+			0: t = 1 if m % 2 == 1 else 0
+			1: t = 2 if m == mid and bays >= 2 else 0
+			2: t = 3 if m == mid else (1 if m % 2 == 1 else 0)
+			3: t = 2 if (bays < 4 or m > 0) else 0
+			_: t = 2 if m % 2 == mid % 2 else 0
+		if t == 3 and (not has_bay or floors < 1 or sx < 0.8):
+			t = 2
+		if t == 2 and not has_bal:
+			t = 0
+		cols[i] = t
+	var sparse_balconies := fmod(h * 3.7, 1.0) < 0.3
+	var door_col := int(fmod(h * 29.0, 1.0) * bays) if door else -1
+	var n := 0
+	if not _kit.has(kkey):
+		_kit[kkey] = {}
+	var tile: Dictionary = _kit[kkey]
+	for i in bays:
+		var o := Vector3(c.x, f.base, c.y) + dir * (i * KIT_W * sx)
+		for level in floors + 1:
+			var mod := ""
+			var y := 0.0
+			if level == 0:
+				mod = "g_door" if i == door_col else ("g_shop" if f.shop > 0.5 else "g_plain")
+			else:
+				y = (KIT_HG + (level - 1) * FLOOR_H) * scale_y
+				var t := cols[i]
+				if t == 2 and sparse_balconies and (level + int(h * 7.0)) % 2 == 1:
+					t = 0
+				if t == 0 and _kit_hash(i + edge * 31, level, f.seed) < 0.2:
+					t = 1
+				mod = KIT_TYPES[t]
+			var name := style + "__" + mod
+			var buf: PackedFloat32Array = tile.get(name, PackedFloat32Array())
+			var rnd := _kit_hash(i * 7 + edge * 131, level * 3 + 1, f.seed)
+			# MultiMesh buffer: 3x4 transform rows (basis x = dir * sx, y = up * scale, z = nrm), then custom rgba.
+			buf.append_array(PackedFloat32Array([
+				dir.x * sx, 0.0, nrm.x, o.x,
+				0.0, scale_y, 0.0, o.y + y,
+				dir.z * sx, 0.0, nrm.z, o.z,
+				f.tint.r, f.tint.g, f.tint.b, rnd]))
+			tile[name] = buf
+			n += 1
+	return n
+
+
+func _flush_kit() -> void:
+	for kkey: Vector2i in _kit:
+		var tile: Dictionary = _kit[kkey]
+		for name: String in tile:
+			var buf: PackedFloat32Array = tile[name]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = _kit_meshes[name]
+			mm.instance_count = buf.size() / 16
+			mm.buffer = buf
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "kit_%d_%d_%s" % [kkey.x, kkey.y, name]
+			mmi.multimesh = mm
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ctx.buildings_root.add_child(mmi)
+			_kit_nodes.append(mmi)
+	_kit.clear()
+	_apply_kit_range()
+	if not GameSettings.settings_applied.is_connected(_apply_kit_range):
+		GameSettings.settings_applied.connect(_apply_kit_range)
+
+
+## Kit modules inside the range, flat facades beyond it (they overlap by a
+## fade band; the flat quads sit 5 cm behind the modules).
+func _apply_kit_range() -> void:
+	var r: float = KIT_RANGES[clampi(int(GameSettings.gfx.get("view", 3)), 0, 3)]
+	for g in _kit_nodes:
+		g.visible = r > 0.0
+		g.visibility_range_end = r
+		g.visibility_range_end_margin = 20.0
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	for g in _far_nodes:
+		g.visibility_range_begin = maxf(0.0, r - 30.0)
+		g.visibility_range_begin_margin = 15.0 if r > 0.0 else 0.0
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if r > 0.0 \
+			else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 
 ## Cumba (closed Ottoman bay window over the street) or balconies on one
@@ -1877,6 +2093,12 @@ func _flush_tiles() -> void:
 			match layer:
 				"walls":
 					_add_mesh(ctx.buildings_root, name, s.to_mesh(facade, false, true), true)
+				"walls_far":
+					_far_nodes.append(_add_mesh(ctx.buildings_root, name, s.to_mesh(facade, false, true), true))
+				"walls_shadow":
+					var proxy := _add_mesh(ctx.buildings_root, name, s.to_mesh(detail_mat), true)
+					proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+					_kit_nodes.append(proxy)
 				"roofs":
 					_add_mesh(ctx.buildings_root, name, s.to_mesh(roof_mat), true)
 				"tiles":

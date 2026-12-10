@@ -129,6 +129,10 @@ Dönüştürücü: `tools/osm/osm_to_region.py` (Python, shapely + mapbox_earcut
 - Cumba, balkon, kiremitli kırma çatı ve çatı su depoları gerçek veri değildir: sokağa bakan cephelere ve uygun
   taban alanlarına tohumlu kurallarla eklenir (`osm_region.gd`, `roof_tiles.gdshader`, `balcony_railing.gdshader`).
 - Cephe: `assets/materials/shaders/osm_facade.gdshader` (orijinal, prosedürel).
+- Cephe seti: `assets/models/buildings/facade_kit.glb` — özgün; bu projede Blender betiğiyle
+  (`tools/blender/buildings/build_facade_kit.py`) üretilir, dış kaynaklı model veya doku içermez.
+  Malzemesi `assets/materials/shaders/facade_kit.gdshader` (orijinal, prosedürel).
+- Bina tabanı artık sokağa bakan kenarlardaki en yüksek zemine oturur (yukarıdaki "en alçak köşe" notu eskidir).
 
 ## Ezan kaydı (ambiyans)
 
