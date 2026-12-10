@@ -47,3 +47,7 @@ ardından "grafik, yansımalar, binaların görünümü, gölgelendirmeler en ü
 - Gece sokak zemini hâlâ karanlık: ışık havuzu kameraya en yakın 36 lambayı yakıyor.
 - Uzaktan bakınca oda görseli ortalama bir tona karıştırılır; yakından (≈12 m altı) odanın kendisi görünür.
 - SDFGI ve otomatik pozlama testte kötü sonuç verdiği için kapalı (yukarıda).
+
+## Ekran görüntüleri (Maksimum, llvmpipe)
+`documentation/screenshots/istanbul/10_…17_…png`: sokak + vitrin odaları, Galata/cumba camı, Karaköy denizi,
+Beyoğlu havadan, gece İstiklal (yanan odalar), Ayasofya, Sultanahmet Camii, Galata Köprüsü.
