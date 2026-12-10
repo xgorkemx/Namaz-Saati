@@ -116,7 +116,12 @@ func _run() -> void:
 	mv.center = ppos + Vector2(90, 60)
 	await _frames(1)
 	var screen_pt := mv.get_global_transform_with_canvas() * mv.world_to_screen(target_world)
-	for pressed in [true, false]:
+	# The headless display is a 64×64 window: there the click goes straight to
+	# the map's handler; a windowed run sends a real mouse event through the GUI.
+	var headless := DisplayServer.get_name() == "headless"
+	if headless:
+		mv.call("_click", mv.world_to_screen(target_world))
+	for pressed in ([] if headless else [true, false]):
 		var mb := InputEventMouseButton.new()
 		mb.button_index = MOUSE_BUTTON_LEFT
 		mb.pressed = pressed
@@ -200,12 +205,12 @@ func _run() -> void:
 	GameSettings.display.fps_limit = 4
 	_check("settings_file_loads", GameSettings.load_settings() and GameSettings.gfx.shadows == 0 and GameSettings.display.fps_limit == 0)
 
-	# Preset row: Ultra fills every setting; TAA etc. applied.
-	g.set_pending("preset", GameSettings.Quality.ULTRA)
+	# Preset row: a preset fills every setting (Orta keeps software rendering usable).
+	g.set_pending("preset", GameSettings.Quality.MEDIUM)
 	g.apply_pending()
 	await _frames(2)
-	_check("preset_ultra", not GameSettings.custom and GameSettings.gfx == GameSettings.preset_values(GameSettings.Quality.ULTRA)
-		and sun.shadow_enabled and is_equal_approx(vp.scaling_3d_scale, 1.0))
+	_check("preset_fills_settings", not GameSettings.custom and GameSettings.gfx == GameSettings.preset_values(GameSettings.Quality.MEDIUM)
+		and sun.shadow_enabled and is_equal_approx(vp.scaling_3d_scale, 1.0) and vp.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA)
 
 	# Display change → confirm dialog → auto revert when not confirmed.
 	if DisplayServer.get_name() != "headless":

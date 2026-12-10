@@ -357,6 +357,7 @@ func _build_header() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.position = Vector2(56, 52)
 	tabs.add_theme_constant_override("separation", 26)
+	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(tabs)
 	for i in TAB_NAMES.size():
 		var b := Button.new()
