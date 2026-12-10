@@ -6,10 +6,13 @@ extends Node3D
 ## active camera, fading them in/out with distance so nothing pops. By day
 ## (city_night ~ 0) all pool lights are hidden: zero cost.
 
-const MAX_OMNI := 36
+const MAX_OMNI := 72
 const MAX_SPOT := 4
-const RADIUS := 150.0
+const RADIUS := 170.0
 const UPDATE_INTERVAL := 0.2
+## Real-time lights / shadow-casting lamps per quality preset (LOW..MAX).
+const OMNI_BY_QUALITY := [16, 32, 48, 64, 72]
+const SHADOWS_BY_QUALITY := [0, 0, 2, 4, 6]
 
 static var _instance: CityLightPool
 ## Night level 0..1, set by EnvironmentController (same value as the
@@ -39,8 +42,13 @@ func _init() -> void:
 		var l := OmniLight3D.new()
 		l.shadow_enabled = false
 		l.visible = false
-		l.light_specular = 0.4
-		l.omni_attenuation = 1.2
+		l.light_specular = 0.7
+		l.omni_attenuation = 1.0
+		l.shadow_bias = 0.08
+		l.shadow_normal_bias = 1.5
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = RADIUS - 40.0
+		l.distance_fade_length = 40.0
 		_omni.append(l)
 		add_child(l)
 	for i in MAX_SPOT:
@@ -85,6 +93,9 @@ func _process(delta: float) -> void:
 			s.visible = false
 		return
 	var origin := cam.global_position
+	var q := GameSettings.quality if is_instance_valid(GameSettings) else 4
+	var max_omni: int = OMNI_BY_QUALITY[clampi(q, 0, 4)]
+	var max_shadow: int = SHADOWS_BY_QUALITY[clampi(q, 0, 4)]
 	var near: Array = []
 	for p: Dictionary in _points:
 		var d: float = (p["position"] as Vector3).distance_to(origin)
@@ -110,14 +121,17 @@ func _process(delta: float) -> void:
 			s.spot_range = p["range"]
 			s.visible = true
 		else:
-			if oi >= MAX_OMNI:
+			if oi >= max_omni:
 				continue
 			var l := _omni[oi]
+			# The nearest street lamps cast shadows (lamp posts, people, cars).
+			l.shadow_enabled = oi < max_shadow and p["kind"] == "street_lamp"
 			oi += 1
 			l.global_position = p["position"]
 			l.light_color = p["color"]
-			l.light_energy = float(p["energy"]) * 1.4 * fade
-			l.omni_range = p["range"] * 1.2
+			l.light_energy = float(p["energy"]) * 2.6 * fade
+			l.light_indirect_energy = 0.6
+			l.omni_range = p["range"] * 1.5
 			l.visible = true
 	for i in range(oi, MAX_OMNI):
 		_omni[i].visible = false

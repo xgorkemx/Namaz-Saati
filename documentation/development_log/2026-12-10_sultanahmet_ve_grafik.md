@@ -98,3 +98,18 @@ Hepsi `osm_region.gd` içinde gerçek geometri (shader hilesi değil), tohumlu k
 - **Cephe bayrakları** (146): saçağın altından cepheye sarkıtılmış 2×3 veya 3×4,5 m bayrak; gönder tarafı
   izleyicinin solunda (cephe yönüne göre çevrilir).
 - `city_preview.gd`: `--only=laundry` (fiziğe ışın atarak sokaktan açık görüşlü bir ip bulur) ve `--only=flag`.
+
+## Gece sokak aydınlatması
+
+- `CityLightPool`: gerçek zamanlı ışık sayısı kaliteye bağlı (16/32/48/64/72; önce sabit 36), yarıçap 170 m,
+  mesafeyle sönme. En yakın sokak lambaları gölge düşürür (Yüksek 2, Ultra 4, Maksimum 6). Lamba enerjisi ve
+  menzili artırıldı (önceden sokak zemini neredeyse hiç aydınlanmıyordu).
+- `NightLightDecals` (yeni): her lamba ve duvar lambasının altında, dükkân camlarının önündeki kaldırımda ışık
+  havuzu — radyal emisyon dokulu Decal. Işık hesabı yapmaz, `city_night` ile yanar, mesafeyle söner; gündüz düğüm
+  tamamen gizlidir. Gerçek ışık yalnızca kameraya en yakın birkaç düzine lambaya yettiği için uzak sokaklar
+  artık kapkara kalmıyor.
+- OSM'de lambası olmayan caddeler (İstiklal dahil): her ~24 m'de, 15 m içinde lamba yoksa cepheye monteli
+  armatür varsayılır (ışık noktası + havuz). Beyoğlu'nda 295 adet; veri değil, kural.
+- `project.godot`: `max_clustered_elements` 2048 (ışık + decal kümeleri için).
+- Bilinen sınır: decal ışığı yüzey rengini hesaba katmaz (eklenen parlaklık), yakın planda gerçek ışıklarla
+  üst üste biner.

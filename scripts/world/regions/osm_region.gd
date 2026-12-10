@@ -106,6 +106,8 @@ var _building_base: Dictionary = {} # building index -> base height
 var _street_walls: Array = [] # [a, c, nrm, base, eave, ground, seed, building index]
 ## Midpoints of washing lines strung across streets: [position, street direction].
 var laundry_spots: Array = []
+var _shop_fronts: Array = [] # [a, c, outward normal, ground, seed]
+var _night_pools: NightLightDecals
 # Terrain grid (output coords).
 var _th := PackedFloat32Array()
 var _tx0 := 0.0
@@ -618,6 +620,8 @@ func _build_buildings() -> void:
 			if street.has(i) and (kid == 0 or kid == 1):
 				_street_details(f, a, c, len, nrm, eave, key, i, count)
 				_street_walls.append([a, c, nrm, base, eave, maxf(_h2(a), _h2(c)), fmod(seed * 131.0 + i * 0.381, 1.0), bi])
+				if shop > 0.5 and len > 2.0:
+					_shop_fronts.append([a, c, nrm, minf(_h2(a), _h2(c)), fmod(seed * 17.0 + i * 0.13, 1.0), base])
 				if kid == 0 and fmod(seed * 47.3, 1.0) < 0.45 and len > 4.0 and body > 9.0:
 					_pilasters(a, c, len, nrm, maxf(_h2(a), _h2(c)), eave - (0.55 if parapet > 0.0 else 0.6), tint, key)
 					count["pilasters"] += 2
@@ -1901,6 +1905,9 @@ func _build_trees() -> void:
 
 
 func _build_lamps() -> void:
+	_night_pools = NightLightDecals.new()
+	_night_pools.name = "NightLightPools"
+	ctx.lights_root.add_child(_night_pools)
 	var lamp := KitLibrary.polyhaven("street_lamp_01")
 	var bulb := CityLightingBuilder.bulb_offset(lamp) if lamp else Vector3(0, 5, 0)
 	var lamps: Array = data.get("lamps", [])
@@ -1915,14 +1922,64 @@ func _build_lamps() -> void:
 			ctx.prop_batch.add_piece(lamp, xf, "props_lamps_%d_%d" % [key.x, key.y])
 		ctx.collision.add_box(pos + Vector3(0, 1.5, 0), Vector3(0.25, 3.0, 0.25))
 		ctx.add_light(xf * bulb, "street_lamp")
+		_night_pools.add_pool(xf * bulb, pos.y, 10.0, Color(1.0, 0.76, 0.46), 1.4)
 		n += 1
 	var wl: Array = data.get("wall_lights", [])
 	for i in range(0, wl.size() - 2, 3):
 		var x: float = wl[i]
 		var z: float = wl[i + 2]
 		ctx.add_light(Vector3(x, height_at(x, z) + float(wl[i + 1]), z), "street_lamp", Color(1.0, 0.8, 0.55), 0.8, 10.0)
+		_night_pools.add_pool(Vector3(x, 0, z), height_at(x, z), 6.5, Color(1.0, 0.8, 0.55), 1.0)
+	# Streets OSM maps without lamps (most of Beyoğlu's lanes, İstiklal):
+	# facade-mounted fixtures every ~24 m where no mapped lamp is near.
+	var lit := {}
+	for lp: Dictionary in ctx.light_points:
+		var q: Vector3 = lp["position"]
+		lit[Vector2i(floori(q.x / 12.0), floori(q.z / 12.0))] = true
+	var filler := 0
+	for rd: Dictionary in data.get("roads", []):
+		if not (rd.get("k", "") in ["pedestrian", "living_street", "residential", "primary", "secondary", "tertiary", "unclassified"]):
+			continue
+		var rp: Array = rd["p"]
+		var carry := 12.0
+		for k in range(0, rp.size() - 2, 2):
+			var p0 := Vector2(rp[k], rp[k + 1])
+			var p1 := Vector2(rp[k + 2], rp[k + 3])
+			var seg := p0.distance_to(p1)
+			var t := carry
+			while t < seg:
+				var q := p0.lerp(p1, t / seg)
+				var cell := Vector2i(floori(q.x / 12.0), floori(q.y / 12.0))
+				var near := false
+				for dx in range(-1, 2):
+					for dz in range(-1, 2):
+						if lit.has(cell + Vector2i(dx, dz)):
+							near = true
+				if not near:
+					var gy := height_at(q.x, q.y)
+					ctx.add_light(Vector3(q.x, gy + 5.0, q.y), "street_lamp", Color(1.0, 0.82, 0.58), 0.9, 12.0)
+					_night_pools.add_pool(Vector3(q.x, 0, q.y), gy, 8.0, Color(1.0, 0.8, 0.55), 1.0)
+					lit[cell] = true
+					filler += 1
+				t += 24.0
+			carry = t - seg
+	stats["filler_lights"] = filler
+	# Shop windows spill light onto the pavement (warm or cool white).
+	for sf: Array in _shop_fronts:
+		var a: Vector2 = sf[0]
+		var c: Vector2 = sf[1]
+		var nrm: Vector3 = sf[2]
+		var g: float = sf[3]
+		# Only where the shop floor is at street level (not buried uphill).
+		if g > float(sf[5]) + 1.6:
+			continue
+		var h: float = sf[4]
+		var col := Color(1.0, 0.86, 0.66) if h < 0.65 else Color(0.82, 0.9, 1.0)
+		_night_pools.add_spill(Vector3(a.x, g, a.y), Vector3(c.x, g, c.y), nrm, g, 5.0, col, 1.1)
+	_shop_fronts.clear()
 	stats["lamps"] = n
 	stats["wall_lights"] = wl.size() / 3
+	stats["night_pools"] = _night_pools.count()
 
 
 # --- Helpers ----------------------------------------------------------------------
