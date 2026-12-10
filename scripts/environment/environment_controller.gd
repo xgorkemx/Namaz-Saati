@@ -30,6 +30,8 @@ var weather := Weather.DRY
 var rain := 0.0
 var rain_target := 0.0
 var rain_fx: RainEffect
+## Call to prayer at the prayer times (F7 plays it now).
+var ezan: EzanSystem
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -162,6 +164,10 @@ func _ready() -> void:
 	rain_fx = RainEffect.new()
 	rain_fx.name = "Rain"
 	add_child(rain_fx)
+	ezan = EzanSystem.new()
+	ezan.name = "Ezan"
+	ezan.environment = self
+	add_child(ezan)
 	_build_backdrop()
 	_apply_sun()
 	GameSettings.register_environment(environment, sun, camera_attributes)

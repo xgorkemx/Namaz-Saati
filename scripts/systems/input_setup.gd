@@ -70,6 +70,7 @@ func _bindings() -> Dictionary:
 		"time_advance": [_key(KEY_T)],
 		"time_cycle_toggle": [_key(KEY_N)],
 		"weather_cycle": [_key(KEY_F6)],
+		"ezan_play": [_key(KEY_F7)],
 	}
 
 

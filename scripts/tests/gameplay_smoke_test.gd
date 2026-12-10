@@ -89,7 +89,7 @@ func _key_conflicts() -> Array[String]:
 				by_key[code] = []
 			by_key[code].append(String(action))
 	var global_actions := ["pause", "toggle_help", "toggle_debug", "quick_save", "quick_load",
-		"quality_cycle", "time_advance", "time_cycle_toggle", "weather_cycle", "camera_look_back", "weapon_wheel"]
+		"quality_cycle", "time_advance", "time_cycle_toggle", "weather_cycle", "ezan_play", "camera_look_back", "weapon_wheel"]
 	var out: Array[String] = []
 	for code: Key in by_key:
 		var acts: Array = by_key[code]

@@ -130,3 +130,12 @@ Dönüştürücü: `tools/osm/osm_to_region.py` (Python, shapely + mapbox_earcut
 - Cumba, balkon, kiremitli kırma çatı ve çatı su depoları gerçek veri değildir: sokağa bakan cephelere ve uygun
   taban alanlarına tohumlu kurallarla eklenir (`osm_region.gd`, `roof_tiles.gdshader`, `balcony_railing.gdshader`).
 - Cephe: `assets/materials/shaders/osm_facade.gdshader` (orijinal, prosedürel).
+
+## Ezan kaydı (ambiyans)
+
+| Dosya | Kaynak | Yazar | Lisans |
+|---|---|---|---|
+| `assets/audio/ambient/ezan_cc0.ogg` | Wikimedia Commons — "File:Beautiful adhan.ogg" (https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg) | Adam-synagda | CC0 1.0 (kamu malı) |
+
+Değişiklik: mono'ya indirildi, Ogg Vorbis q4 olarak yeniden kodlandı (ffmpeg). Orijinal SHA-256:
+`35fe06b08fe80505c550c33fed8a783fa9901ddc81ac884958b4be048f5b2a79`.

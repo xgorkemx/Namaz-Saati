@@ -35,6 +35,9 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.name = "HUD"
 	add_child(hud)
+	(environment.get("ezan") as EzanSystem).started.connect(func(p: String) -> void:
+		if p != "":
+			hud.notify("%s ezanı okunuyor" % p))
 	hud.pause_action.connect(_on_pause_action)
 
 	player = PLAYER_SCENE.instantiate()
@@ -239,6 +242,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.notify("Saat %02d:%02d" % [int(t), int(fmod(t, 1.0) * 60.0)])
 	elif event.is_action_pressed("weather_cycle"):
 		hud.notify("Hava: %s" % environment.call("cycle_weather"))
+	elif event.is_action_pressed("ezan_play"):
+		var ez: EzanSystem = environment.get("ezan")
+		if ez.is_playing():
+			ez.stop()
+			hud.notify("Ezan durduruldu")
+		elif not ez.play():
+			var nx: Array = ez.next_prayer()
+			hud.notify("Yakında cami yok · sıradaki: %s ezanı (%d dk)" % [nx[0], int(float(nx[1]) * 60.0)])
 	elif event.is_action_pressed("time_cycle_toggle"):
 		var on: bool = not bool(environment.get("cycle_enabled"))
 		environment.set("cycle_enabled", on)
