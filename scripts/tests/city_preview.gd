@@ -15,6 +15,7 @@ const ISTANBUL_SHOTS := [
 	["ist_tarlabasi", Vector3(-200, 1.8, -680), Vector3(100, 3, -760)],
 	["ist_mosque", Vector3(220, 30, 420), Vector3(163, 12, 341)],
 	["ist_street", Vector3(-370, 1.7, 330), Vector3(-342, 3, 446)],
+	["ist_roofs", Vector3(-330, 45, 300), Vector3(-250, 18, 190)],
 ]
 
 const SULTANAHMET_SHOTS := [
@@ -104,6 +105,20 @@ func _ready() -> void:
 		_regions.append(r_extra)
 	print("REGION_BUILD_MS ", Time.get_ticks_msec() - t0)
 	print("REGION_STATS ", JSON.stringify(region.stats))
+	# Shots aimed at generated details nearest the spawn (absolute heights).
+	var st: Dictionary = region.stats
+	if only.has("laundry") and not region.get("laundry_spots").is_empty():
+		# Camera picked once physics is up (see _pick_laundry).
+		SHOTS.append(["laundry", Vector3.ZERO, Vector3.FORWARD, true, "pick"])
+	if only.has("flag") and st.has("flag_sample"):
+		var p: Vector3 = st["flag_sample"][0]
+		var out: Vector3 = st["flag_sample"][1]
+		var side := Vector3(out.z, 0, -out.x)
+		var cam := p + out * 7.0 + side * 4.0
+		cam.y = _ground(cam) + 1.7
+		SHOTS.append(["flag", cam, p + out * 1.0 + Vector3(0, 0.3, 0), true])
+	if SHOTS.is_empty():
+		push_error("no shots selected")
 	if east:
 		var r2: Node3D = load("res://scenes/world/regions/commercial_east.tscn").instantiate()
 		r2.setup(WorldManager.get_region("commercial_east"), {})
@@ -119,8 +134,9 @@ func _place(i: int) -> void:
 	var from: Vector3 = s[1]
 	var to: Vector3 = s[2]
 	# Terrain regions: shot heights are relative to the ground below.
-	from.y += _ground(from)
-	to.y += _ground(to)
+	if s.size() < 4:
+		from.y += _ground(from)
+		to.y += _ground(to)
 	_cam.look_at_from_position(from, to)
 
 
@@ -132,7 +148,44 @@ func _ground(p: Vector3) -> float:
 	return 0.0
 
 
+## A washing line seen from the street: the nearest one to the spawn whose
+## view from 8-11 m down the street is not blocked by a building.
+func _pick_laundry() -> void:
+	var space := get_viewport().world_3d.direct_space_state
+	var spots: Array = _region.get("laundry_spots")
+	var sp: Array = _region.data.get("player_spawn", {}).get("position", [0, 0, 0])
+	var spawn := Vector3(float(sp[0]), 0, float(sp[2]))
+	spots.sort_custom(func(x: Array, y: Array) -> bool:
+		return Vector2(x[0].x - spawn.x, x[0].z - spawn.z).length() < Vector2(y[0].x - spawn.x, y[0].z - spawn.z).length())
+	for spot: Array in spots.slice(0, 600):
+		var p: Vector3 = spot[0]
+		var along: Vector3 = spot[1]
+		for k: float in [11.0, -11.0, 8.0, -8.0]:
+			var cam := p + along * k
+			cam.y = _ground(cam) + 1.7
+			if cam.y > p.y - 2.0:
+				continue
+			var q := PhysicsRayQueryParameters3D.create(cam, p - Vector3(0, 0.6, 0))
+			if not space.intersect_ray(q).is_empty():
+				continue
+			var up := PhysicsRayQueryParameters3D.create(cam, cam + Vector3(0, 4, 0))
+			if not space.intersect_ray(up).is_empty():
+				continue
+			SHOTS[_shot] = ["laundry", cam, p - Vector3(0, 0.6, 0), true]
+			_place(_shot)
+			return
+	push_warning("no clear laundry view found")
+	var first: Array = spots[0]
+	var fb: Vector3 = first[0] + first[1] * 8.0
+	fb.y = _ground(fb) + 1.7
+	SHOTS[_shot] = ["laundry", fb, first[0], true]
+	_place(_shot)
+
+
 func _process(_d: float) -> void:
+	if SHOTS[_shot].size() > 4:
+		_pick_laundry()
+		return
 	_frame += 1
 	if _frame < _settle:
 		return

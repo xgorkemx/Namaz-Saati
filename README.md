@@ -248,6 +248,10 @@ demir korkuluklu balkonlar, çatı su depoları prosedürel olarak eklenir (veri
 Dükkân katlarında Türkçe isimli tabelalar vardır (64 farklı pano: bakkal, eczane, döner, kuyumcu, berber, manav…;
 hepsi jenerik/kurgusal isim, gerçek marka yok). Pano atlası `tools/signs/make_shop_signs.py` ile üretilir
 (`assets/textures/signs/shop_signs_tr.png`); geceleri ışıklı kutu gibi yanar.
+Binalar kutu değildir: saçak kornişi, dükkân saçağı, köşe plastırları, çekme çatı katları, çatılarda çanak anten,
+güneş enerjili su ısıtıcısı, baca ve TV anteni vardır. Dar sokaklarda karşılıklı çamaşır ipleri (rüzgârda sallanan
+çamaşırlar), balkonlarda gönderde Türk bayrakları ve bazı cephelerde asılı büyük bayraklar bulunur (bayrak,
+Türk Bayrağı Kanunu ölçüleriyle shader'da çizilir). Hepsi tohumlu kurallarla yerleşir, OSM verisi değildir.
 
 ```
 # DEM (repoda yok, 20 MB):

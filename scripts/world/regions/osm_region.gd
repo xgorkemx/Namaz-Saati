@@ -64,7 +64,7 @@ class Surf:
 		tri(a, b, c, n)
 		return false
 
-	func to_mesh(mat: Material, flags_uv := false, facade := false) -> ArrayMesh:
+	func to_mesh(mat: Material, flags_uv := false, facade := false, with_uv2 := false) -> ArrayMesh:
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = verts
@@ -74,6 +74,8 @@ class Surf:
 			arrays[Mesh.ARRAY_COLOR] = colors
 		if flags_uv or facade:
 			arrays[Mesh.ARRAY_TEX_UV] = uv
+		if with_uv2:
+			arrays[Mesh.ARRAY_TEX_UV2] = uv2
 		if facade:
 			arrays[Mesh.ARRAY_TEX_UV2] = uv2
 			arrays[Mesh.ARRAY_CUSTOM0] = custom
@@ -101,6 +103,9 @@ var _collision_faces: Dictionary = {} # Vector2i -> Surf (verts = faces)
 var _rng := RandomNumberGenerator.new()
 var _tiles: Dictionary = {} # "layer" -> {Vector2i: Surf}
 var _building_base: Dictionary = {} # building index -> base height
+var _street_walls: Array = [] # [a, c, nrm, base, eave, ground, seed, building index]
+## Midpoints of washing lines strung across streets: [position, street direction].
+var laundry_spots: Array = []
 # Terrain grid (output coords).
 var _th := PackedFloat32Array()
 var _tx0 := 0.0
@@ -138,6 +143,7 @@ func _build() -> void:
 	_build_bridges()
 	_build_buildings()
 	_build_parts()
+	_build_laundry_and_flags()
 	_flush_tiles()
 	stats["buildings_ms"] = _lap(t)
 	t = Time.get_ticks_usec()
@@ -517,7 +523,8 @@ func _facade_quad(ws: Surf, f: Facade, a0: Vector3, c0: Vector3, c1: Vector3, a1
 
 
 func _build_buildings() -> void:
-	var count := {"buildings": 0, "wall_quads": 0, "mosques": 0, "minarets": 0, "hip_roofs": 0, "cumbas": 0, "balconies": 0, "roof_tanks": 0}
+	var count := {"buildings": 0, "wall_quads": 0, "mosques": 0, "minarets": 0, "hip_roofs": 0, "cumbas": 0, "balconies": 0, "roof_tanks": 0,
+		"cornices": 0, "pilasters": 0, "penthouses": 0, "roof_clutter": 0}
 	var lead := _lead_material()
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = STONE
@@ -610,12 +617,29 @@ func _build_buildings() -> void:
 			count["wall_quads"] += 1
 			if street.has(i) and (kid == 0 or kid == 1):
 				_street_details(f, a, c, len, nrm, eave, key, i, count)
+				_street_walls.append([a, c, nrm, base, eave, maxf(_h2(a), _h2(c)), fmod(seed * 131.0 + i * 0.381, 1.0), bi])
+				if kid == 0 and fmod(seed * 47.3, 1.0) < 0.45 and len > 4.0 and body > 9.0:
+					_pilasters(a, c, len, nrm, maxf(_h2(a), _h2(c)), eave - (0.55 if parapet > 0.0 else 0.6), tint, key)
+					count["pilasters"] += 2
+		# Mouldings that break the extruded-box silhouette: a projecting
+		# cornice at the roof line and a ledge over the ground floor.
+		if (kid == 0 or kid == 1) and body > 6.0:
+			_cornice(pts, flip, eave, hip, tint, key)
+			count["cornices"] += 1
+			# Shop buildings: the concrete canopy (saçak) over the shop fronts;
+			# others: a string course.
+			if shop > 0.5:
+				_ledge(pts, flip, base + 3.62, 0.62, 0.14, Color(0.62, 0.61, 0.58).lerp(tint, 0.25), key)
+			else:
+				_ledge(pts, flip, base + FLOOR_H * 1.15 + 0.02, 0.18, 0.24, tint.lerp(Color(0.9, 0.88, 0.84), 0.3) * 0.92, key)
 		# Roof.
 		if kind == "galata_tower":
 			pass
 		elif hip:
 			_hip_roof(pts, bd["ob"], eave, seed, key, faces)
 			count["hip_roofs"] += 1
+			if fmod(seed * 29.9, 1.0) < 0.6:
+				_hip_chimneys(bd["ob"], eave, seed, key)
 		else:
 			var rs := _surf("roofs", key)
 			var roof_col := _roof_color(seed, kind)
@@ -631,9 +655,19 @@ func _build_buildings() -> void:
 				rs.colors.append_array(PackedColorArray([roof_col, roof_col, roof_col]))
 			if parapet > 0.0:
 				_parapet_inside(pts, flip, eave, parapet, tint, key)
-				if area > 60.0 and fmod(seed * 19.3, 1.0) < 0.45:
+				var roof_y := eave
+				var roof_poly := pts
+				if (kid == 0 or kid == 1) and area > 120.0 and body > 11.0 and fmod(seed * 61.7, 1.0) < 0.35:
+					var pent := _penthouse(pts, f, eave, key, faces)
+					if not pent.is_empty():
+						roof_poly = pent
+						roof_y = f.base + _penthouse_top(eave - f.base)
+						count["penthouses"] += 1
+				if area > 60.0 and fmod(seed * 19.3, 1.0) < 0.45 and roof_poly == pts:
 					_roof_tank(centroid, eave, seed, key)
 					count["roof_tanks"] += 1
+				if kid == 0 or kid == 1:
+					count["roof_clutter"] += _roof_clutter(roof_poly, roof_y, seed, key)
 		_collide(key, faces)
 		count["buildings"] += 1
 
@@ -783,6 +817,602 @@ func _parapet_inside(pts: PackedVector2Array, flip: bool, eave: float, parapet: 
 		s.tri_facing(a0, c0 + Vector3(0, parapet, 0), a0 + Vector3(0, parapet, 0), inward)
 		s.colors.append_array(PackedColorArray([col, col, col, col, col, col]))
 
+
+# --- Breaking the box: mouldings, roof storeys, rooftop clutter -----------------
+
+## Footprint pushed out by `dist` (mitred corners), same vertex order.
+func _outline(pts: PackedVector2Array, flip: bool, dist: float) -> PackedVector2Array:
+	var n := pts.size()
+	var sg := -1.0 if flip else 1.0
+	var out := PackedVector2Array()
+	out.resize(n)
+	for i in n:
+		var prev := pts[(i - 1 + n) % n]
+		var cur := pts[i]
+		var nxt := pts[(i + 1) % n]
+		var n1 := (cur - prev).orthogonal().normalized() * sg
+		var n2 := (nxt - cur).orthogonal().normalized() * sg
+		var m := n1 + n2
+		if m.length_squared() < 1e-6:
+			m = n1
+		m = m.normalized()
+		out[i] = cur + m * dist / maxf(0.5, m.dot(n1))
+	return out
+
+
+## One band of a moulding: a quad with its front along `n`.
+func _ring_quad(s: Surf, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n: Vector3, col: Color) -> void:
+	s.tri_facing(p0, p1, p2, n)
+	s.tri_facing(p0, p2, p3, n)
+	s.colors.append_array(PackedColorArray([col, col, col, col, col, col]))
+
+
+## Profiled cornice: bed moulding, corona (front face + soffit) and a
+## weathered top sloping back to the wall. Under hip roofs it is shallower.
+func _cornice(pts: PackedVector2Array, flip: bool, eave: float, hip: bool, tint: Color, key: Vector2i) -> void:
+	var proj := 0.26 if hip else 0.42
+	var y_bed := eave - (0.78 if hip else 0.72)
+	var y0 := eave - (0.62 if hip else 0.55)
+	var y1 := eave - (0.3 if hip else 0.18)
+	var bed := _outline(pts, flip, proj * 0.4)
+	var outer := _outline(pts, flip, proj)
+	var s := _surf("roofs", key)
+	var col := tint.lerp(Color(0.93, 0.91, 0.86), 0.45)
+	var shade := col * 0.82
+	var n := pts.size()
+	var sg := -1.0 if flip else 1.0
+	for i in n:
+		var j := (i + 1) % n
+		var a := pts[i]
+		var c := pts[j]
+		if a.distance_squared_to(c) < 0.25:
+			continue
+		var on := (c - a).orthogonal().normalized() * sg
+		var nrm := Vector3(on.x, 0, on.y)
+		var ba := bed[i]
+		var bc := bed[j]
+		var oa := outer[i]
+		var oc := outer[j]
+		# Bed moulding (sloped face down to the wall) under the corona.
+		_ring_quad(s, Vector3(a.x, y_bed, a.y), Vector3(c.x, y_bed, c.y), Vector3(bc.x, y0, bc.y), Vector3(ba.x, y0, ba.y), (nrm - Vector3.UP * 0.5).normalized(), shade)
+		# Corona soffit, face and sloping top.
+		_ring_quad(s, Vector3(ba.x, y0, ba.y), Vector3(bc.x, y0, bc.y), Vector3(oc.x, y0, oc.y), Vector3(oa.x, y0, oa.y), Vector3.DOWN, shade)
+		_ring_quad(s, Vector3(oa.x, y0, oa.y), Vector3(oc.x, y0, oc.y), Vector3(oc.x, y1, oc.y), Vector3(oa.x, y1, oa.y), nrm, col)
+		var top_n := (nrm * 0.12 + Vector3.UP * proj).normalized()
+		_ring_quad(s, Vector3(oa.x, y1, oa.y), Vector3(oc.x, y1, oc.y), Vector3(c.x, y1 + 0.12, c.y), Vector3(a.x, y1 + 0.12, a.y), top_n, col)
+
+
+## Ledge over the ground floor (the shop fascia / first-floor string course).
+func _ledge(pts: PackedVector2Array, flip: bool, y: float, depth: float, thick: float, col: Color, key: Vector2i) -> void:
+	var outer := _outline(pts, flip, depth)
+	var s := _surf("detail", key)
+	var n := pts.size()
+	var sg := -1.0 if flip else 1.0
+	var y1 := y + thick
+	for i in n:
+		var j := (i + 1) % n
+		var a := pts[i]
+		var c := pts[j]
+		if a.distance_squared_to(c) < 0.04:
+			continue
+		# Uphill walls bury the ledge: skip where the street is above it.
+		if minf(_h2(a), _h2(c)) > y - 2.6:
+			continue
+		var on := (c - a).orthogonal().normalized() * sg
+		var nrm := Vector3(on.x, 0, on.y)
+		var oa := outer[i]
+		var oc := outer[j]
+		_ring_quad(s, Vector3(a.x, y, a.y), Vector3(c.x, y, c.y), Vector3(oc.x, y, oc.y), Vector3(oa.x, y, oa.y), Vector3.DOWN, col * 0.8)
+		_ring_quad(s, Vector3(oa.x, y, oa.y), Vector3(oc.x, y, oc.y), Vector3(oc.x, y1, oc.y), Vector3(oa.x, y1, oa.y), nrm, col)
+		_ring_quad(s, Vector3(oa.x, y1, oa.y), Vector3(oc.x, y1, oc.y), Vector3(c.x, y1 + 0.03, c.y), Vector3(a.x, y1 + 0.03, a.y), Vector3.UP, col * 0.9)
+
+
+## Flat pilasters framing a street facade at both ends.
+func _pilasters(a: Vector2, c: Vector2, len: float, nrm: Vector3, y0: float, y1: float, tint: Color, key: Vector2i) -> void:
+	var s := _surf("detail", key)
+	var d := (c - a) / len
+	var out := Vector2(nrm.x, nrm.z)
+	var col := tint.lerp(Color(0.92, 0.9, 0.85), 0.35)
+	var half_w := 0.32
+	for t: float in [half_w, len - half_w]:
+		var m := a + d * t
+		var cen := Vector3(m.x + out.x * 0.07, (y0 + y1) * 0.5, m.y + out.y * 0.07)
+		_obox(s, cen, Vector3(d.x, 0, d.y) * half_w, Vector3(0, (y1 - y0) * 0.5, 0), nrm * 0.07, col, 3)
+
+
+## Oriented box from its centre and three half-extent vectors.
+## `skip` bits: 1 = -ay face (bottom), 2 = -az face (back).
+func _obox(s: Surf, c: Vector3, ax: Vector3, ay: Vector3, az: Vector3, col: Color, skip := 0) -> void:
+	for ai in 3:
+		var axis: Array = [[ax, ay, az], [ay, az, ax], [az, ax, ay]][ai]
+		var n: Vector3 = axis[0]
+		var u: Vector3 = axis[1]
+		var v: Vector3 = axis[2]
+		for sgn: float in [1.0, -1.0]:
+			if sgn < 0.0 and ((ai == 1 and skip & 1) or (ai == 2 and skip & 2)):
+				continue
+			var fc := c + n * sgn
+			var nn := n.normalized() * sgn
+			s.tri_facing(fc - u - v, fc + u - v, fc + u + v, nn)
+			s.tri_facing(fc - u - v, fc + u + v, fc - u + v, nn)
+			for k in 6:
+				s.colors.append(col)
+
+
+## Penthouse top (metres above the building base) aligned to the storey grid
+## so the facade shader puts one row of windows in it.
+func _penthouse_top(v_eave: float) -> float:
+	var k := ceilf(v_eave / FLOOR_H - 0.2)
+	return (k + 1.0) * FLOOR_H + 0.9
+
+
+## Set-back roof storey (çatı katı) on a flat roof. Returns its footprint.
+func _penthouse(pts: PackedVector2Array, f: Facade, eave: float, key: Vector2i, faces: PackedVector3Array) -> PackedVector2Array:
+	var inset := Geometry2D.offset_polygon(pts, -2.0, Geometry2D.JOIN_MITER)
+	if inset.size() != 1:
+		return PackedVector2Array()
+	var q: PackedVector2Array = inset[0]
+	var qa := 0.0
+	for i in q.size():
+		var j := (i + 1) % q.size()
+		qa += q[i].x * q[j].y - q[j].x * q[i].y
+	if absf(qa) * 0.5 < 40.0:
+		return PackedVector2Array()
+	var qflip := qa < 0.0
+	var top := f.base + _penthouse_top(eave - f.base)
+	var pf := Facade.new()
+	pf.base = f.base
+	pf.height = top - f.base
+	pf.kind = f.kind
+	pf.shop = 0.0
+	pf.seed = fmod(f.seed + 0.37, 1.0)
+	pf.tint = f.tint.lerp(Color(0.92, 0.9, 0.86), 0.25)
+	var ws := _surf("walls", key)
+	for i in q.size():
+		var a := q[i]
+		var c := q[(i + 1) % q.size()]
+		if qflip:
+			var tmp := a
+			a = c
+			c = tmp
+		var len := a.distance_to(c)
+		if len < 0.05:
+			continue
+		var d := (c - a) / len
+		var nrm := Vector3(d.y, 0, -d.x)
+		var a0 := Vector3(a.x, eave, a.y)
+		var c0 := Vector3(c.x, eave, c.y)
+		var c1 := Vector3(c.x, top, c.y)
+		var a1 := Vector3(a.x, top, a.y)
+		_facade_quad(ws, pf, a0, c0, c1, a1, nrm, 0.0, len, len)
+		faces.append_array(PackedVector3Array([a0, c0, c1, a0, c1, a1]))
+	var rs := _surf("roofs", key)
+	var roof_col := Color(0.4, 0.39, 0.37)
+	var tri := Geometry2D.triangulate_polygon(q)
+	for t in range(0, tri.size() - 2, 3):
+		var ra := Vector3(q[tri[t]].x, top, q[tri[t]].y)
+		var rb := Vector3(q[tri[t + 1]].x, top, q[tri[t + 1]].y)
+		var rc := Vector3(q[tri[t + 2]].x, top, q[tri[t + 2]].y)
+		if rs.tri_facing(ra, rb, rc, Vector3.UP):
+			faces.append_array(PackedVector3Array([ra, rc, rb]))
+		else:
+			faces.append_array(PackedVector3Array([ra, rb, rc]))
+		rs.colors.append_array(PackedColorArray([roof_col, roof_col, roof_col]))
+	return q
+
+
+## Istanbul roofscape: satellite dishes (all aimed the same way, south-south-
+## east and ~40° up), solar water heaters facing south, chimneys and TV
+## aerials. Returns how many pieces were placed.
+func _roof_clutter(poly: PackedVector2Array, y: float, seed: float, key: Vector2i) -> int:
+	var inset := Geometry2D.offset_polygon(poly, -1.1)
+	if inset.size() != 1:
+		return 0
+	var q: PackedVector2Array = inset[0]
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in q:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var s := _surf("detail", key)
+	var placed := 0
+	var used: Array[Vector2] = []
+	var h := seed
+	var items: Array[int] = []
+	if fmod(seed * 7.77, 1.0) < 0.65:
+		items.append(0)
+		if fmod(seed * 3.3, 1.0) < 0.5:
+			items.append(0)
+	if fmod(seed * 5.51, 1.0) < 0.4:
+		items.append(1)
+	if fmod(seed * 9.13, 1.0) < 0.5:
+		items.append(2)
+	if fmod(seed * 2.71, 1.0) < 0.3:
+		items.append(3)
+	for item in items:
+		for attempt in 6:
+			h = fmod(h * 97.31 + 0.1234, 1.0)
+			var h2 := fmod(h * 31.7 + 0.37, 1.0)
+			var p := Vector2(lerpf(lo.x, hi.x, h), lerpf(lo.y, hi.y, h2))
+			if not Geometry2D.is_point_in_polygon(p, q):
+				continue
+			var clear := true
+			for o in used:
+				if o.distance_to(p) < 1.6:
+					clear = false
+					break
+			if not clear:
+				continue
+			used.append(p)
+			match item:
+				0:
+					_sat_dish(s, Vector3(p.x, y, p.y), 0.32 + 0.18 * h2)
+				1:
+					_solar_heater(s, Vector3(p.x, y, p.y))
+				2:
+					_chimney(s, Vector3(p.x, y, p.y), 1.0 + h2, h)
+				3:
+					_aerial(s, Vector3(p.x, y, p.y), h2)
+			placed += 1
+			break
+	return placed
+
+
+func _sat_dish(s: Surf, foot: Vector3, r: float) -> void:
+	var grey := Color(0.82, 0.82, 0.8)
+	_obox(s, foot + Vector3(0, 0.45, 0), Vector3(0.03, 0, 0), Vector3(0, 0.45, 0), Vector3(0, 0, 0.03), Color(0.3, 0.3, 0.32))
+	var az := deg_to_rad(20.0)
+	var el := deg_to_rad(40.0)
+	var dir := Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el))
+	var right := dir.cross(Vector3.UP).normalized()
+	var up := right.cross(dir).normalized()
+	var c := foot + Vector3(0, 0.95, 0) + dir * 0.05
+	var seg := 10
+	var depth := r * 0.28
+	var apex := c - dir * depth
+	for i in seg:
+		var t0 := TAU * i / seg
+		var t1 := TAU * (i + 1) / seg
+		var p0 := c + (right * cos(t0) + up * sin(t0)) * r
+		var p1 := c + (right * cos(t1) + up * sin(t1)) * r
+		s.tri_facing(apex, p0, p1, dir)
+		s.tri_facing(apex, p0, p1, -dir)
+		s.colors.append_array(PackedColorArray([grey, grey, grey, grey * 0.85, grey * 0.85, grey * 0.85]))
+	# LNB arm.
+	_obox(s, c + dir * r * 0.45, dir * r * 0.45, right * 0.015, up * 0.015, Color(0.2, 0.2, 0.22))
+
+
+func _solar_heater(s: Surf, foot: Vector3) -> void:
+	# Collector tilted 40° towards the south (+Z), its tank along the top edge.
+	var tilt := deg_to_rad(40.0)
+	var slope := Vector3(0, sin(tilt), -cos(tilt)) # up the panel
+	var nrm := Vector3(0, cos(tilt), sin(tilt))
+	var c := foot + Vector3(0, 0.15, 0) + slope * 0.95
+	_obox(s, c, Vector3(1.0, 0, 0), slope * 0.95, nrm * 0.04, Color(0.06, 0.08, 0.14))
+	var frame := Color(0.55, 0.56, 0.58)
+	var top := foot + Vector3(0, 0.15, 0) + slope * 1.9
+	for x: float in [-0.9, 0.9]:
+		var leg_h := top.y - foot.y
+		_obox(s, Vector3(top.x + x, foot.y + leg_h * 0.5, top.z), Vector3(0.025, 0, 0), Vector3(0, leg_h * 0.5, 0), Vector3(0, 0, 0.025), frame)
+	var tank := top + Vector3(0, 0.22, 0) + nrm * 0.12
+	_obox(s, tank, Vector3(1.05, 0, 0), Vector3(0, 0.24, 0), Vector3(0, 0, 0.24), Color(0.88, 0.88, 0.86))
+
+
+func _chimney(s: Surf, foot: Vector3, tall: float, h: float) -> void:
+	var col := Color(0.55, 0.32, 0.24) if h < 0.5 else Color(0.72, 0.7, 0.66)
+	_obox(s, foot + Vector3(0, tall * 0.5, 0), Vector3(0.28, 0, 0), Vector3(0, tall * 0.5, 0), Vector3(0, 0, 0.28), col)
+	_obox(s, foot + Vector3(0, tall + 0.05, 0), Vector3(0.36, 0, 0), Vector3(0, 0.05, 0), Vector3(0, 0, 0.36), col * 0.8)
+	_obox(s, foot + Vector3(0, tall + 0.18, 0), Vector3(0.12, 0, 0), Vector3(0, 0.08, 0), Vector3(0, 0, 0.12), Color(0.25, 0.25, 0.26))
+
+
+func _aerial(s: Surf, foot: Vector3, h: float) -> void:
+	var col := Color(0.42, 0.43, 0.45)
+	var tall := 2.2 + h
+	_obox(s, foot + Vector3(0, tall * 0.5, 0), Vector3(0.025, 0, 0), Vector3(0, tall * 0.5, 0), Vector3(0, 0, 0.025), col)
+	var dir := Vector3(sin(h * 6.0), 0, cos(h * 6.0))
+	var side := Vector3(dir.z, 0, -dir.x)
+	_obox(s, foot + Vector3(0, tall - 0.1, 0), dir * 0.8, Vector3(0, 0.015, 0), side * 0.015, col)
+	for k in 5:
+		var off := dir * (-0.7 + k * 0.35)
+		var w := 0.45 - k * 0.06
+		_obox(s, foot + Vector3(0, tall - 0.1, 0) + off, side * w, Vector3(0, 0.012, 0), dir * 0.012, col)
+
+
+## Chimneys rising through a hip roof near its ridge.
+func _hip_chimneys(ob: Array, eave: float, seed: float, key: Vector2i) -> void:
+	var c := Vector2(ob[0], ob[1])
+	var u := Vector2(ob[2], ob[3]).normalized()
+	var L: float = ob[4]
+	var W: float = ob[5]
+	var pitch := 0.48 + 0.14 * fmod(seed * 13.0, 1.0)
+	var rise := W * 0.5 * pitch
+	var s := _surf("detail", key)
+	var count := 1 + int(fmod(seed * 3.7, 1.0) < 0.5)
+	for k in count:
+		var t := (fmod(seed * (11.0 + k * 7.0), 1.0) - 0.5) * maxf(0.0, L - W * 0.6)
+		var side := (fmod(seed * (5.0 + k), 1.0) - 0.5) * W * 0.25
+		var p := c + u * t + u.orthogonal() * side
+		# Roof surface height above p: the hip falls off away from the ridge.
+		var y_roof := eave + rise * (1.0 - absf(side) / (W * 0.5))
+		var tall := (y_roof - eave) + 0.9
+		var col := Color(0.55, 0.32, 0.24) if fmod(seed * 17.0 + k, 1.0) < 0.6 else Color(0.74, 0.72, 0.68)
+		var ax := Vector3(u.x, 0, u.y)
+		var az := Vector3(-u.y, 0, u.x)
+		_obox(s, Vector3(p.x, eave + tall * 0.5, p.y), ax * 0.3, Vector3(0, tall * 0.5, 0), az * 0.3, col)
+		_obox(s, Vector3(p.x, eave + tall + 0.05, p.y), ax * 0.38, Vector3(0, 0.05, 0), az * 0.38, col * 0.8)
+
+
+# --- Washing lines and Turkish flags ------------------------------------------------
+
+const CLOTH_SHADER := preload("res://assets/materials/shaders/cloth_line.gdshader")
+const LAUNDRY_COLORS := [
+	Color(0.92, 0.92, 0.9), Color(0.9, 0.9, 0.86), Color(0.55, 0.72, 0.9), Color(0.85, 0.2, 0.2),
+	Color(0.95, 0.8, 0.25), Color(0.9, 0.55, 0.7), Color(0.18, 0.22, 0.4), Color(0.35, 0.6, 0.35),
+	Color(0.95, 0.6, 0.3), Color(0.6, 0.45, 0.75), Color(0.3, 0.3, 0.32), Color(0.5, 0.7, 0.75),
+]
+
+
+## Lines strung across narrow streets between facing apartments, lines on
+## brackets outside windows, flags on balcony poles and the odd big flag
+## hung down a facade. All placement is seeded, not data.
+func _build_laundry_and_flags() -> void:
+	var n := _street_walls.size()
+	if n == 0:
+		return
+	var count := {"laundry_lines": 0, "laundry_pieces": 0, "flags": 0, "facade_flags": 0}
+	# Grid of wall midpoints for the facing-wall search.
+	var cell := 16.0
+	var grid := {}
+	for wi in n:
+		var w: Array = _street_walls[wi]
+		var m: Vector2 = (w[0] + w[1]) * 0.5
+		var gk := Vector2i(floori(m.x / cell), floori(m.y / cell))
+		if not grid.has(gk):
+			grid[gk] = []
+		grid[gk].append(wi)
+	var paired := {}
+	for wi in n:
+		var w: Array = _street_walls[wi]
+		var a: Vector2 = w[0]
+		var c: Vector2 = w[1]
+		var nrm: Vector3 = w[2]
+		var base: float = w[3]
+		var eave: float = w[4]
+		var ground: float = w[5]
+		var h: float = w[6]
+		var len := a.distance_to(c)
+		if len < 3.0:
+			continue
+		var d := (c - a) / len
+		var out := Vector2(nrm.x, nrm.z)
+		var m := (a + c) * 0.5
+		# 1) Across the street.
+		if h < 0.3 and not paired.has(wi):
+			var best := -1
+			var best_along := INF
+			var gk := Vector2i(floori(m.x / cell), floori(m.y / cell))
+			for gx in range(-1, 2):
+				for gz in range(-1, 2):
+					for oi: int in grid.get(gk + Vector2i(gx, gz), []):
+						if oi == wi or paired.has(oi):
+							continue
+						var o: Array = _street_walls[oi]
+						if o[7] == w[7]:
+							continue
+						var on: Vector3 = o[2]
+						if nrm.dot(on) > -0.9:
+							continue
+						var om: Vector2 = (o[0] + o[1]) * 0.5
+						var v := om - m
+						var along := v.dot(out)
+						if along < 3.5 or along > 12.0:
+							continue
+						var lat := absf(v.dot(d))
+						var olen: float = (o[0] as Vector2).distance_to(o[1])
+						if lat > minf(len, olen) * 0.5 - 0.8:
+							continue
+						if along < best_along:
+							best_along = along
+							best = oi
+			if best >= 0:
+				var o: Array = _street_walls[best]
+				paired[wi] = true
+				paired[best] = true
+				var y_lo := maxf(ground, o[5]) + 4.2
+				var y_hi := minf(eave, o[4]) - 1.2
+				var lines := 1 + int(fmod(h * 37.0, 1.0) < 0.5) + int(fmod(h * 53.0, 1.0) < 0.25)
+				for li in lines:
+					var y := y_lo + FLOOR_H * (li + floorf(fmod(h * 11.0, 1.0) * 2.0))
+					if y > y_hi:
+						break
+					var t := clampf(len * 0.5 + (fmod(h * (7.0 + li * 3.0), 1.0) - 0.5) * len * 0.5, 0.8, len - 0.8)
+					var p0 := a + d * t + out * 0.08
+					var p1 := p0 + out * (best_along - 0.16)
+					count["laundry_pieces"] += _wash_line(Vector3(p0.x, y, p0.y), Vector3(p1.x, y - 0.3, p1.y), fmod(h * 97.0 + li * 0.37, 1.0))
+					laundry_spots.append([Vector3((p0.x + p1.x) * 0.5, y, (p0.y + p1.y) * 0.5), Vector3(nrm.z, 0, -nrm.x)])
+					_rope_bracket(Vector3(p0.x, y, p0.y), nrm)
+					count["laundry_lines"] += 1
+		# 2) Bracket line outside a window (parallel to the wall).
+		var storeys := floori((eave - base - 0.9) / FLOOR_H)
+		if h > 0.3 and h < 0.52 and storeys >= 3 and len >= 4.0:
+			var s := 1 + int(fmod(h * 19.0, 1.0) * (storeys - 2))
+			var y := base + s * FLOOR_H + 0.55
+			if y > ground + 3.8 and y < eave - 1.0:
+				var w_len := minf(len - 1.0, 2.2 + 1.6 * fmod(h * 29.0, 1.0))
+				var t0 := clampf(len * fmod(h * 41.0, 1.0) - w_len * 0.5, 0.5, len - w_len - 0.5)
+				var p0 := a + d * t0 + out * 0.5
+				var p1 := p0 + d * w_len
+				count["laundry_pieces"] += _wash_line(Vector3(p0.x, y + 1.5, p0.y), Vector3(p1.x, y + 1.5, p1.y), fmod(h * 71.0, 1.0))
+				for e: Vector2 in [p0, p1]:
+					var wall := e - out * 0.5
+					var det := _surf("detail", _tile(e))
+					_obox(det, Vector3((wall.x + e.x) * 0.5, y + 1.5, (wall.y + e.y) * 0.5), Vector3(out.x, 0, out.y) * 0.27,
+						Vector3(0, 0.02, 0), Vector3(d.x, 0, d.y) * 0.02, Color(0.3, 0.3, 0.32))
+				count["laundry_lines"] += 1
+		# 3) Flag on a balcony pole.
+		if h > 0.52 and h < 0.6 and storeys >= 2:
+			var s := 1 + int(fmod(h * 23.0, 1.0) * mini(storeys - 1, 3))
+			var y := base + s * FLOOR_H + 1.0
+			if y > ground + 3.6 and y < eave - 1.5:
+				var t := clampf(len * fmod(h * 61.0, 1.0), 0.6, len - 0.6)
+				var foot := a + d * t
+				_pole_flag(Vector3(foot.x, y, foot.y), nrm, Vector3(d.x, 0, d.y), 0.7 + 0.3 * fmod(h * 5.0, 1.0), h * 40.0)
+				_keep_sample("flag_sample", Vector3(foot.x, y, foot.y), nrm)
+				count["flags"] += 1
+		# 4) Large flag hung down the facade.
+		if h > 0.985 and len >= 7.0 and storeys >= 4:
+			var G := 2.0 if len < 12.0 else 3.0
+			var top := eave - 1.0
+			if top - G * 1.5 > ground + 3.8:
+				# Hoist on the viewer's left: wall u may run either way.
+				var along := Vector3(d.x, 0, d.y)
+				var t := len * 0.5 - G * 0.75
+				if along.dot((-nrm).cross(Vector3.UP)) < 0.0:
+					along = -along
+					t = len * 0.5 + G * 0.75
+				var c0 := a + d * t + out * 0.06
+				_facade_flag(Vector3(c0.x, top, c0.y), nrm, along, G, h * 17.0)
+				count["facade_flags"] += 1
+	_street_walls.clear()
+	stats.merge(count)
+
+
+## Remembers the example nearest the region spawn (for preview shots / tests):
+## stats[name] = [position, facing].
+func _keep_sample(name: String, p: Vector3, facing: Vector3) -> void:
+	var sp: Array = data.get("player_spawn", {}).get("position", [0, 0, 0])
+	var spawn := Vector2(float(sp[0]), float(sp[2]))
+	var d := Vector2(p.x, p.z).distance_to(spawn)
+	if not stats.has(name) or d < float(stats[name + "_d"]):
+		stats[name] = [p, facing]
+		stats[name + "_d"] = d
+
+
+## A sagging rope from p0 to p1 hung with laundry. Returns pieces hung.
+func _wash_line(p0: Vector3, p1: Vector3, h: float) -> int:
+	var key := _tile(Vector2((p0.x + p1.x) * 0.5, (p0.z + p1.z) * 0.5))
+	var s := _surf("cloth", key)
+	var span := Vector2(p1.x - p0.x, p1.z - p0.z)
+	var L := span.length()
+	if L < 1.0:
+		return 0
+	var dir := Vector3(span.x, 0, span.y) / L
+	var side := Vector3(dir.z, 0, -dir.x)
+	var sag := 0.04 * L + 0.1
+	var rope_col := Color(0.55, 0.55, 0.52)
+	var segs := 8
+	for k in segs:
+		var u0 := float(k) / segs
+		var u1 := float(k + 1) / segs
+		var q0 := _rope_point(p0, p1, sag, u0)
+		var q1 := _rope_point(p0, p1, sag, u1)
+		_cloth_quad(s, q0, q1, q1 - Vector3(0, 0.025, 0), q0 - Vector3(0, 0.025, 0), side, rope_col, 4.0, 0.0, Vector2(u0, 0), Vector2(u1, 1))
+	# Laundry along it.
+	var x := 0.3 + fmod(h * 3.1, 1.0) * 0.4
+	var pieces := 0
+	var r := h
+	while x < L - 0.5:
+		r = fmod(r * 87.13 + 0.271, 1.0)
+		var kind := int(r * 6.0)
+		var w := 0.5
+		var hh := 0.6
+		var t := 0.0
+		match kind:
+			0:
+				w = 0.55 + 0.25 * r
+				hh = 0.75
+				t = 1.0 # shirt
+			1:
+				w = 0.42
+				hh = 0.95
+				t = 2.0 # trousers
+			2:
+				w = 1.1 + 0.6 * r
+				hh = 1.1 + 0.4 * r
+				t = 0.0 # sheet
+			3:
+				w = 0.5
+				hh = 0.85
+				t = 5.0 # striped towel
+			4:
+				w = 0.18
+				hh = 0.3
+				t = 0.0 # socks
+			_:
+				w = 0.45 + 0.2 * r
+				hh = 0.55
+				t = 0.0 # towel
+		if x + w > L - 0.3:
+			break
+		if fmod(r * 13.0, 1.0) > 0.15:
+			var col: Color = LAUNDRY_COLORS[int(fmod(r * 7919.0, 1.0) * LAUNDRY_COLORS.size())]
+			var u0 := x / L
+			var u1 := (x + w) / L
+			var q0 := _rope_point(p0, p1, sag, u0)
+			var q1 := _rope_point(p0, p1, sag, u1)
+			_cloth_quad(s, q0, q1, q1 - Vector3(0, hh, 0), q0 - Vector3(0, hh, 0), side, col, t, r * 6.28, Vector2(0, 0), Vector2(1, 1))
+			pieces += 1
+		x += w + 0.08 + 0.25 * fmod(r * 5.7, 1.0)
+	return pieces
+
+
+func _rope_point(p0: Vector3, p1: Vector3, sag: float, u: float) -> Vector3:
+	return p0.lerp(p1, u) - Vector3(0, sag * 4.0 * u * (1.0 - u), 0)
+
+
+## Quad a-b (top edge, left to right) c-d (bottom edge, right to left) for the
+## cloth shader: UV from uv0 (top-left) to uv1 (bottom-right), UV2 = (type, phase).
+func _cloth_quad(s: Surf, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color, type: float, phase: float, uv0: Vector2, uv1: Vector2) -> void:
+	s.tri(a, b, c, n)
+	s.tri(a, c, d, n)
+	s.uv.append_array(PackedVector2Array([uv0, Vector2(uv1.x, uv0.y), uv1, uv0, uv1, Vector2(uv0.x, uv1.y)]))
+	for k in 6:
+		s.uv2.append(Vector2(type, phase))
+		s.colors.append(col)
+
+
+func _rope_bracket(p: Vector3, nrm: Vector3) -> void:
+	var det := _surf("detail", _tile(Vector2(p.x, p.z)))
+	_obox(det, p - nrm * 0.04, nrm * 0.06, Vector3(0, 0.04, 0), Vector3(nrm.z, 0, -nrm.x) * 0.03, Color(0.3, 0.3, 0.32))
+
+
+## Turkish flag on a pole slanting out of a balcony / window (35° up).
+## G = flag width (m).
+func _pole_flag(foot: Vector3, nrm: Vector3, along: Vector3, G: float, phase: float) -> void:
+	var th := deg_to_rad(35.0)
+	var P := (nrm * cos(th) + Vector3.UP * sin(th)).normalized()
+	var D := (nrm * sin(th) - Vector3.UP * cos(th)).normalized()
+	var pole_len := G + 0.7
+	var tip := foot + P * pole_len
+	var det := _surf("detail", _tile(Vector2(foot.x, foot.z)))
+	_obox(det, foot + P * pole_len * 0.5, P * pole_len * 0.5, along * 0.018, P.cross(along).normalized() * 0.018, Color(0.85, 0.85, 0.82))
+	# Gold finial.
+	_obox(det, tip + P * 0.05, P * 0.05, along * 0.035, P.cross(along).normalized() * 0.035, Color(0.8, 0.62, 0.2))
+	var s := _surf("cloth", _tile(Vector2(foot.x, foot.z)))
+	# Hoist along the pole from the tip; fly hangs along D. 8 strips so it waves.
+	var top := tip - P * 0.04
+	var bot := top - P * G
+	var L := 1.5 * G
+	var strips := 8
+	for k in strips:
+		var u0 := float(k) / strips
+		var u1 := float(k + 1) / strips
+		_cloth_quad(s, top + D * L * u0, top + D * L * u1, bot + D * L * u1, bot + D * L * u0, along, Color.WHITE, 3.0, phase,
+			Vector2(u0, 0), Vector2(u1, 1))
+
+
+## Big flag hung flat down a facade from under the cornice (hoist on the left).
+func _facade_flag(top_left: Vector3, nrm: Vector3, along: Vector3, G: float, phase: float) -> void:
+	var s := _surf("cloth", _tile(Vector2(top_left.x, top_left.z)))
+	var L := 1.5 * G
+	# Hung landscape: length along the wall, width downwards.
+	var strips := 6
+	for k in strips:
+		var u0 := float(k) / strips
+		var u1 := float(k + 1) / strips
+		var a := top_left + along * L * u0
+		var b := top_left + along * L * u1
+		_cloth_quad(s, a, b, b - Vector3(0, G, 0), a - Vector3(0, G, 0), nrm, Color.WHITE, 6.0, phase, Vector2(u0, 0), Vector2(u1, 1))
 
 ## Rooftop water tank (a fixture of Istanbul roofs): a small box.
 func _roof_tank(c: Vector2, eave: float, seed: float, key: Vector2i) -> void:
@@ -1226,6 +1856,8 @@ func _flush_tiles() -> void:
 	detail_mat.roughness = 0.85
 	var rail_mat := ShaderMaterial.new()
 	rail_mat.shader = RAILING_SHADER
+	var cloth_mat := ShaderMaterial.new()
+	cloth_mat.shader = CLOTH_SHADER
 	for layer: String in _tiles:
 		var t: Dictionary = _tiles[layer]
 		for key: Vector2i in t:
@@ -1246,6 +1878,8 @@ func _flush_tiles() -> void:
 					_add_mesh(ctx.buildings_root, name, s.to_mesh(detail_mat), true, DETAIL_RANGE)
 				"railing":
 					_add_mesh(ctx.buildings_root, name, s.to_mesh(rail_mat, true), false, DETAIL_RANGE * 0.75)
+				"cloth":
+					_add_mesh(ctx.buildings_root, name, s.to_mesh(cloth_mat, true, false, true), true, DETAIL_RANGE * 0.8)
 	_tiles.clear()
 
 

@@ -64,3 +64,37 @@ Beyoğlu havadan, gece İstiklal (yanan odalar), Ayasofya, Sultanahmet Camii, Ga
   cephe koordinatlarından yapılır (bölme sınırındaki `fract` sıçraması bulanıklaştırmasın diye).
 - Pano doku içe aktarımı: VRAM sıkıştırma (BPTC, yüksek kalite) + mipmap.
 - Görüntüler: `screenshots/istanbul/18_turk_tabelalar_gunduz.png`, `19_turk_tabelalar_gece.png`.
+
+## Binaların kutu görünümünü kırmak
+
+Hepsi `osm_region.gd` içinde gerçek geometri (shader hilesi değil), tohumlu kurallarla:
+- **Saçak kornişi** (her apartman/ticari bina, gövde > 6 m): taban poligonu gönyeli olarak dışa ötelenir
+  (`_outline`); alt silme + 0,42 m çıkıntılı korona (alt yüz, ön yüz, duvara eğimli üst). Kırma çatılarda 0,26 m.
+- **Dükkân saçağı:** dükkânlı binalarda tabelanın hemen üstünde 0,62 m beton saçak; diğerlerinde kat silmesi.
+  Yokuşta alçak ucu bile toprağa gömülen kenarlar atlanır.
+- **Köşe plastırları:** sokak cephelerinin iki ucunda (apartmanların ≈%45'i).
+- **Çekme çatı katı:** düz çatıların ≈%35'inde (alan > 120 m², gövde > 11 m) 2 m içeri çekilmiş, cephe
+  shader'lı bir kat; üstü kat ızgarasına hizalanır, böylece shader bir sıra pencere çizer. Çarpışması var.
+- **Çatı kalabalığı:** çanak antenler (hepsi aynı yöne, güney-güneydoğu, ~40° yukarı), güneş enerjili su
+  ısıtıcıları (güneye bakan panel + depo), bacalar, TV antenleri; kırma çatılarda mahyaya yakın bacalar.
+- Beyoğlu: 5391 korniş, 512 çatı katı, 5944 çatı eşyası, 11 440 plastır. Görünür üçgen ≈550 bin → ≈1 milyon
+  (gölgeler dahil); masaüstü GPU için sorun değil, düşük kalitede ileride LOD gerekebilir.
+
+## Çamaşır ipleri ve Türk bayrakları
+
+- **Karşılıklı ipler:** sokağa bakan cepheler bir ızgaraya konur; her cephe için karşısında 3,5–12 m uzakta,
+  ters yönlü bir cephe aranır (başka bina, yanal kayma cephe yarısından küçük). Bulunursa 1–3 kat arası
+  sarkık (parabol) ip gerilir. Beyoğlu: 3598 ip, 14 588 parça.
+- **Pencere önü ipleri:** cepheden 0,5 m dışarıda iki demir kol arasında.
+- **Çamaşırlar:** gömlek (kollu siluet), pantolon (iki paça), çarşaf, çizgili havlu, havlu, çorap; 12 renk.
+  `cloth_line.gdshader`: ip etrafında rüzgârla sallanma, ince kumaş için arka ışık (güneş içinden geçer),
+  çift yüzlü, gölge düşürür.
+- **Türk bayrağı:** 2893 sayılı Türk Bayrağı Kanunu ölçüleri shader'da hesaplanır (G = en): boy 1,5 G,
+  beyaz kol şeridi G/30, dış hilal dairesi Ø 0,5 G (merkezi şeritten 0,5 G), iç daire Ø 0,4 G ve 1/16 G
+  kaydırılmış, yıldız dairesi Ø 0,25 G; iç dairenin yakın kenarı ile yıldız dairesinin yakın kenarı arası 1/3 G
+  (yıldız merkezi 0,8208 G), bir köşesi göndere bakar. Kırmızı #E30A17. Kaynak: Wikipedia "Flag of Turkey"
+  yapım tablosu; yıldız konumu oradaki 279/800 G ve 0,0154 G değerleriyle doğrulandı.
+- **Balkon bayrakları** (776): pencereden 35° yukarı eğik gönder, altın tepelik; bayrak 8 şerit, dalgalanır.
+- **Cephe bayrakları** (146): saçağın altından cepheye sarkıtılmış 2×3 veya 3×4,5 m bayrak; gönder tarafı
+  izleyicinin solunda (cephe yönüne göre çevrilir).
+- `city_preview.gd`: `--only=laundry` (fiziğe ışın atarak sokaktan açık görüşlü bir ip bulur) ve `--only=flag`.
