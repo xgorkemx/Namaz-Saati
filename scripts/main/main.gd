@@ -83,6 +83,10 @@ func _ready() -> void:
 		var t: Node = load("res://scripts/tests/gameplay_smoke_test.gd").new()
 		t.name = "GameplaySmokeTest"
 		add_child(t)
+	if GameSettings.has_cli_flag("--bridgetest"):
+		var bt: Node = load("res://scripts/tests/bridge_drive_test.gd").new()
+		bt.name = "BridgeDriveTest"
+		add_child(bt)
 	if GameSettings.has_cli_flag("--weapontest"):
 		var wt: Node = load("res://scripts/tests/weapon_system_test.gd").new()
 		wt.name = "WeaponSystemTest"

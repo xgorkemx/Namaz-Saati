@@ -27,8 +27,26 @@
   `bo_kabatas`, `bo_deck` kameraları; Ortaköy/Beylerbeyi kurulunca köprüyü de kurar.
 
 ## Bilinen sınırlar (dürüst durum)
-- Köprünün kara bağlantı yolları OSM'deki otoyol yollarıdır ve araziyi izler; tabliye ucu ile yol arasında küçük
-  basamak/eğim farkı kalabilir. Gerçekteki yaklaşım viyadükleri ayrıca modellenmedi.
+- Gerçekteki yaklaşım viyadükleri ayrıca modellenmedi; köprü uçları düzleştirilmiş arazi yatağına oturur.
+  OSM otoyol yolları bu düz yatağın yalnızca eksen doğrultusundaki ≈70 m'sini kullanır, ötesinde araziyi izler.
 - Kule yüksekliği, kablo sehimi ve askı aralığı kural tabanlıdır (ölçüye yakın, birebir değil).
 - Karoların dışı (Üsküdar'ın güneyi, Arnavutköy'ün kuzeyi) deniz/boş görünür.
 - Yeni vapur iskeleleri (Beşiktaş, Ortaköy, Üsküdar) rotalara eklenmedi.
+
+## Köprü sürüş testi ve uç düzeltmesi
+- `scripts/tests/bridge_drive_test.gd` (`--bridgetest`): gerçek ana sahnede Ortaköy/Beylerbeyi'yi akıtır, köprünün
+  main.gd tarafından kurulduğunu doğrular, iki uçta ±30 m yüzey profili çıkarır (2,5 m aralıkla ışın), sonra
+  oyuncuyu yaklaşım yolundaki arabaya bindirip (F) şerit tutan basit bir denetleyiciyle köprüyü baştan sona geçer.
+- İlk koşu gerçek bir sorun buldu: batı ucunda sağ şeritte **2,5 m basamak** (yamaç tabliye genişliği boyunca ≈3 m
+  düşüyordu) ve parabolik tabliye uçta %9 eğimle başlıyordu.
+- Düzeltme: dönüştürücüye `--grade-bridge` (eksen hesabı oyundakiyle aynı): uçlarda ±18 m düz yol yatağı, 15 m
+  düzlük, 70 m'de doğal araziye yumuşak geçiş, 15 m yanal sönüm; yatak tabliyenin 15 m altına uzanır (kirişin
+  içinde gizli), daha içeride zemin tabliyenin altında tutulur. Seviyeler: batı 33,35 m, doğu 34,26 m
+  (`LAND_END_HEIGHTS` = +3 cm). Tabliye profili iki yarıda smoothstep: uçta ve ortada eğim sıfır.
+- Son koşu (`BRIDGE SUMMARY 0 failed`, çıkış kodu 0): bölgeler 29 sn'de akıtıldı; uç profillerinde en büyük
+  sıçrama 0,26 m / 2,5 m (doğal arazi eğimi); araba batıdaki yaklaşımdan doğudaki karaya 80 sn'de geçti
+  (70 km/sa hedef, inişte en çok 91 km/sa), tabliye yüzeyinden sapma −0,02…+0,03 m, şerit hatası en çok 0,1 m.
+- Test, yazılım render'ında (~1 fps) bitebilsin diye `Engine.max_physics_steps_per_frame = 30` kullanır
+  (fizik adımı yine 60 Hz; yalnızca daha az kare çizilir).
+- Ekran görüntüsü: `documentation/screenshots/istanbul/37_kopruden_arabayla_gecis.png` (ortada, 68 m'de).
+- Yalnızca batıdan doğuya sürüş koşuldu; `--reverse` (doğudan batıya) yazıldı ama koşulmadı.

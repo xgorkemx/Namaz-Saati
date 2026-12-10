@@ -247,7 +247,9 @@ Ana harita İstanbul'un altı komşu bölgesidir; hepsi gerçek ölçekte (karo 
 - **15 Temmuz Şehitler Köprüsü**: Ortaköy ile Beylerbeyi arasında, OSM'deki köprü dış hattı ve kule izlerinden
   (way 403255158) `BosphorusBridge` (`scripts/world/builders/bosphorus_bridge.gd`) ile prosedürel kurulur: ≈1550 m tabliye (31,5 m genişlik,
   3+3 şerit, refüj, korkuluk), 165 m kuleler, parabolik ana kablolar, zikzak askılar, gece LED hatları; tabliye ortada
-  deniz üstünde ≈68 m'dir. Üzerinde yürünür ve sürülür (çarpışma var); iki uç karadaki arazi yüksekliğine bağlanır.
+  deniz üstünde ≈68 m'dir (uçlarda eğim sıfır, en dik yer ≈%6,8). Üzerinde yürünür ve sürülür (çarpışma var).
+  Dönüştürücü (`--grade-bridge`) köprü uçlarında araziyi tabliye genişliğinde düz bir yol yatağına (yarma/dolgu)
+  çevirir; tabliye bu seviyeye basamaksız bağlanır.
   Oyunda Ortaköy veya Beylerbeyi yüklendiğinde bir kez kurulur ve kalır.
 
 Boğaz'da deniz trafiği vardır (`SeaTraffic`, rotalar `data/istanbul/sea_routes.json`): Karaköy–Eminönü–Kadıköy
@@ -284,8 +286,10 @@ python3 tools/osm/osm_to_region.py data/osm/sultanahmet_overpass.json data/regio
 curl -o N41E028.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N41_00_E028_00_DEM/Copernicus_DSM_COG_10_N41_00_E028_00_DEM.tif
 curl -o N41E029.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N41_00_E029_00_DEM/Copernicus_DSM_COG_10_N41_00_E029_00_DEM.tif
 python3 tools/osm/osm_to_region.py data/osm/ortakoy_overpass.json data/regions/istanbul_ortakoy.json \
-    --bbox 41.0385 29.012 41.0565 29.034 --id istanbul_ortakoy --name "Ortaköy" --origin 41.0295 28.979 --dem N41E028.tif N41E029.tif
-# (kabatas 41.0205 28.990 41.0385 29.012 · besiktas 41.0385 28.990 41.0565 29.012 · beylerbeyi 41.0385 29.034 41.0565 29.056)
+    --bbox 41.0385 29.012 41.0565 29.034 --id istanbul_ortakoy --name "Ortaköy" --origin 41.0295 28.979 --dem N41E028.tif N41E029.tif \
+    --grade-bridge data/osm/bosphorus_bridge.json
+# (kabatas 41.0205 28.990 41.0385 29.012 · besiktas 41.0385 28.990 41.0565 29.012 · beylerbeyi 41.0385 29.034 41.0565 29.056;
+#  --grade-bridge yalnızca köprü ucu olan ortakoy ve beylerbeyi için)
 ```
 Dönüştürücü (shapely + mapbox_earcut + numpy/scipy/tifffile) OSM verisini oyun paketine çevirir: arazi ızgarası,
 zemin katmanları, kaldırım kenarları, rıhtım, köprü tabliyeleri, bina tabanları + yükseklikleri + türleri, OSM 3B
@@ -352,6 +356,8 @@ blender -b --factory-startup --python-exit-code 1 -P tools/blender/cars/build_ca
 godot --path . res://scenes/tests/city_preview.tscn -- --out=/tmp/city
 # Şehir QA: yol ağı bağlantısı, şeritler boş/kesintisiz, bina çakışması, kaldırımda yürünebilirlik:
 godot --headless --path . res://scenes/tests/city_qa_test.tscn
+# Boğaz köprüsü sürüş testi (ana sahne; Ortaköy/Beylerbeyi akışı, uç basamak profili, arabayla köprüyü geçme):
+#   godot --path . -- --bridgetest --no-mouse-capture [--shots=DIR] [--reverse]
 # Bölge birleşimi (x=111'de yol yüzeyi kesintisiz):
 godot --headless --path . res://scenes/tests/region_seam_test.tscn
 # Performans ölçümü (draw call, primitive, bellek):

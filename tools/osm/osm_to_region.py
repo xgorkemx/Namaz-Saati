@@ -106,6 +106,80 @@ def make_height_fn(grid):
     return f
 
 
+def bridge_axis(path, proj):
+    """Deck axis ends of the suspension bridge, the same way BosphorusBridge
+    (scripts/world/builders/bosphorus_bridge.gd) derives them from the OSM
+    outline: output coords (X east, Z south), west end first."""
+    d = json.load(open(path, encoding="utf-8"))
+    outline = None
+    for e in d.get("elements", []):
+        if e.get("type") == "way" and "geometry" in e and e.get("tags", {}).get("man_made") == "bridge":
+            outline = [(x, -y) for x, y in (proj(g["lat"], g["lon"]) for g in e["geometry"])]
+    if not outline or len(outline) < 4:
+        return None
+    dist = lambda p, q: math.hypot(p[0] - q[0], p[1] - q[1])
+    far_b = max(outline, key=lambda q: dist(q, outline[0]))
+    far_a = max(outline, key=lambda q: dist(q, far_b))
+    L = dist(far_a, far_b)
+    dx, dz = (far_b[0] - far_a[0]) / L, (far_b[1] - far_a[1]) / L
+    ga, gb = [], []
+    for q in outline[:-1]:
+        (ga if (q[0] - far_a[0]) * dx + (q[1] - far_a[1]) * dz < L * 0.5 else gb).append(q)
+    a = (sum(q[0] for q in ga) / len(ga), sum(q[1] for q in ga) / len(ga))
+    b = (sum(q[0] for q in gb) / len(gb), sum(q[1] for q in gb) / len(gb))
+    return (a, b) if a[0] <= b[0] else (b, a)
+
+
+def grade_bridge_ends(grid, axis, half=18.0, fall=15.0, landing=15.0, blend=70.0, under=60.0, abut=15.0):
+    """Cut / fill the terrain where the bridge deck meets the land: a level
+    road bed (`half` m either side of the axis) at height E for `landing` m,
+    easing back into the natural ground over `blend` m, with a lateral
+    fall-off of `fall` m; under the deck the ground is kept below E.
+    Returns the levels E of the ends that lie in this grid (deck end
+    heights for BosphorusBridge.LAND_END_HEIGHTS)."""
+    xs, zs, h = grid
+    X, Z = np.meshgrid(xs, zs)
+    (ax, az), (bx, bz) = axis
+    L = math.hypot(bx - ax, bz - az)
+    dx, dz = (bx - ax) / L, (bz - az) / L
+    out = {}
+    nat = h.copy()
+    hf = make_height_fn((xs, zs, nat))
+    for name, (ex, ez), sgn in (("west", (ax, az), -1.0), ("east", (bx, bz), 1.0)):
+        if not (xs[0] <= ex <= xs[-1] and zs[0] <= ez <= zs[-1]):
+            continue
+        ox, oz = dx * sgn, dz * sgn            # outward (onto the land)
+        sx, sz = -oz, ox                       # lateral
+        t_out = (X - ex) * ox + (Z - ez) * oz
+        s = (X - ex) * sx + (Z - ez) * sz
+        zone = [nat[j, i] for j in range(len(zs)) for i in range(len(xs))
+                if abs(s[j, i]) <= half and 0.0 <= t_out[j, i] <= landing]
+        E = float(np.median(zone)) if zone else hf(ex, ez)
+        # Natural centre-line height, smoothed along the axis.
+        def centre(t):
+            return float(np.mean([hf(ex + ox * (t + k), ez + oz * (t + k)) for k in (-10, -5, 0, 5, 10)]))
+        w_lat = 1.0 - np.clip((np.abs(s) - half) / fall, 0.0, 1.0)
+        w_lat = w_lat * w_lat * (3 - 2 * w_lat)
+        tgt = np.full_like(h, E)
+        k = np.clip((t_out - landing) / (blend - landing), 0.0, 1.0)
+        k = k * k * (3 - 2 * k)
+        cl = np.vectorize(centre)(np.clip(t_out, landing, blend))
+        tgt = E + (cl - E) * k
+        # The level bed runs `abut` m under the deck end (just below its
+        # surface, hidden in the girder) so the 10 m grid is flat at the joint.
+        tgt = np.where(t_out < 0.0, E - 0.08, tgt)
+        on = (t_out >= -abut) & (t_out <= blend) & (w_lat > 0)
+        w_long = 1.0 - np.clip((t_out - 0.6 * blend) / (0.4 * blend), 0.0, 1.0)
+        w = np.where(on, w_lat * w_long, 0.0)
+        h[:] = h * (1 - w) + tgt * w
+        # Under the deck: keep the ground clearly below the deck surface.
+        uz = (t_out < -abut) & (t_out >= -under) & (w_lat > 0)
+        cap = E - 0.4 + (-t_out - abut) * 0.02
+        h[:] = np.where(uz, np.minimum(h, cap * w_lat + h * (1 - w_lat)), h)
+        out[name] = round(E, 2)
+    return out
+
+
 # Vehicle specs the spawns cycle through (existing res:// resources).
 FLEET = ["res://data/vehicles/sedan.tres", "res://data/vehicles/terra_ev.tres",
          "res://data/vehicles/aurora_gt.tres", "res://data/vehicles/vento_r.tres"]
@@ -192,6 +266,8 @@ def main():
     ap.add_argument("--origin", nargs=2, type=float, help="lat lon of the shared world origin (default bbox centre)")
     ap.add_argument("--dem", nargs="+", help="Copernicus GLO-30 DEM GeoTIFF tiles, west to east from N41 E028 "
                     "(name must contain E028 / E029) for terrain heights")
+    ap.add_argument("--grade-bridge", help="OSM export of the suspension bridge outline (data/osm/bosphorus_bridge.json): "
+                    "level the terrain where its deck meets the land")
     a = ap.parse_args()
     s, w, n, e = a.bbox
     proj = Proj(*a.origin) if a.origin else Proj(0.5 * (s + n), 0.5 * (w + e))
@@ -239,6 +315,14 @@ def main():
     terrain, H = None, (lambda x, z: 0.0)
     if a.dem:
         terrain, grid = terrain_grid(a.dem, proj, x0, y0, x1, y1)
+        if a.grade_bridge:
+            axis = bridge_axis(a.grade_bridge, proj)
+            if axis:
+                ends = grade_bridge_ends(grid, axis)
+                if ends:
+                    terrain["h"] = [r2(v) for v in grid[2].ravel()]
+                    terrain["bridge_end_levels"] = ends
+                    print("  bridge ends graded:", ends)
         H = make_height_fn(grid)
 
     # --- Roads -----------------------------------------------------------------

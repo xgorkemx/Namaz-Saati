@@ -22,9 +22,10 @@ const GIRDER_DEPTH := 3.0
 const LEG_OFFSET := 16.5 # tower legs / cable planes either side of the axis
 const HANGER_STEP := 18.0
 const SAMPLE := 10.0
-## Deck heights where the bridge meets the land (west, east), sampled from the
-## istanbul_ortakoy / istanbul_beylerbeyi terrain grids at the deck ends.
-const LAND_END_HEIGHTS := Vector2(33.6, 32.6)
+## Deck heights where the bridge meets the land (west, east): the levels the
+## converter grades the road bed to (`--grade-bridge`, printed as "bridge ends
+## graded" / terrain.bridge_end_levels in istanbul_ortakoy / _beylerbeyi) + 3 cm.
+const LAND_END_HEIGHTS := Vector2(33.38, 34.29)
 
 ## Deck surface height at the west (Ortaköy) and east (Beylerbeyi) ends;
 ## NAN = default approach level.
@@ -178,16 +179,18 @@ static func _spread(pts: Array[Vector2]) -> float:
 
 # --- Profile ---------------------------------------------------------------------
 
-## Deck surface height at axis distance t: a vertical curve from the end
-## levels up to the clearance + girder at mid-span.
+## Deck surface height at axis distance t: eases from the end levels up to
+## the clearance + girder at mid-span.
 func deck_y(t: float) -> float:
 	var ya := 58.0 if is_nan(end_heights.x) else end_heights.x
 	var yb := 58.0 if is_nan(end_heights.y) else end_heights.y
 	var mid := CLEARANCE + GIRDER_DEPTH + 1.5
 	var u := clampf(t / _len, 0.0, 1.0)
-	var line := lerpf(ya, yb, u)
-	var crown := mid - lerpf(ya, yb, 0.5)
-	return line + crown * (1.0 - pow(2.0 * u - 1.0, 2.0))
+	# Each half eases from its land level (zero grade, flush with the graded
+	# road bed) to the crown (zero grade at mid-span); max grade ≈ 6.8 %.
+	if u <= 0.5:
+		return ya + (mid - ya) * smoothstep(0.0, 1.0, 2.0 * u)
+	return yb + (mid - yb) * smoothstep(0.0, 1.0, 2.0 * (1.0 - u))
 
 
 func _axis3(t: float, s: float, dy := 0.0) -> Vector3:
