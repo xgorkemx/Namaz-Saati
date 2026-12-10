@@ -1,0 +1,266 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-10T12:29:06Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "way",
+  "id": 403150245,
+  "bounds": {
+    "minlat": 41.0416680,
+    "minlon": 29.0379866,
+    "maxlat": 41.0419328,
+    "maxlon": 29.0384284
+  },
+  "nodes": [
+    4055295263,
+    4055295264,
+    4055295265,
+    4055295266,
+    4055295263
+  ],
+  "geometry": [
+    { "lat": 41.0419328, "lon": 29.0383952 },
+    { "lat": 41.0417014, "lon": 29.0379866 },
+    { "lat": 41.0416680, "lon": 29.0380197 },
+    { "lat": 41.0418994, "lon": 29.0384284 },
+    { "lat": 41.0419328, "lon": 29.0383952 }
+  ],
+  "tags": {
+    "bridge:support": "yes",
+    "height": "125 m",
+    "min_height": "120 m",
+    "surface": "concrete",
+    "surface:colour": "grey"
+  }
+},
+{
+  "type": "way",
+  "id": 403150246,
+  "bounds": {
+    "minlat": 41.0416680,
+    "minlon": 29.0379866,
+    "maxlat": 41.0419328,
+    "maxlon": 29.0384284
+  },
+  "nodes": [
+    4055295263,
+    4055295264,
+    4055295265,
+    4055295266,
+    4055295263
+  ],
+  "geometry": [
+    { "lat": 41.0419328, "lon": 29.0383952 },
+    { "lat": 41.0417014, "lon": 29.0379866 },
+    { "lat": 41.0416680, "lon": 29.0380197 },
+    { "lat": 41.0418994, "lon": 29.0384284 },
+    { "lat": 41.0419328, "lon": 29.0383952 }
+  ],
+  "tags": {
+    "bridge:support": "pylon",
+    "height": "155 m",
+    "min_height": "152 m",
+    "surface": "concrete",
+    "surface:colour": "grey"
+  }
+},
+{
+  "type": "way",
+  "id": 403255155,
+  "bounds": {
+    "minlat": 41.0493261,
+    "minlon": 29.0300610,
+    "maxlat": 41.0495773,
+    "maxlon": 29.0304795
+  },
+  "nodes": [
+    4056195929,
+    4056195930,
+    4056195927,
+    4056195932,
+    4056195929
+  ],
+  "geometry": [
+    { "lat": 41.0495773, "lon": 29.0304457 },
+    { "lat": 41.0493602, "lon": 29.0300610 },
+    { "lat": 41.0493261, "lon": 29.0300948 },
+    { "lat": 41.0495433, "lon": 29.0304795 },
+    { "lat": 41.0495773, "lon": 29.0304457 }
+  ],
+  "tags": {
+    "bridge:support": "pylon",
+    "height": "155",
+    "min_height": "50 m",
+    "surface": "concrete",
+    "surface:colour": "grey"
+  }
+},
+{
+  "type": "way",
+  "id": 403255156,
+  "bounds": {
+    "minlat": 41.0493261,
+    "minlon": 29.0300610,
+    "maxlat": 41.0495773,
+    "maxlon": 29.0304795
+  },
+  "nodes": [
+    4056195929,
+    4056195930,
+    4056195927,
+    4056195932,
+    4056195929
+  ],
+  "geometry": [
+    { "lat": 41.0495773, "lon": 29.0304457 },
+    { "lat": 41.0493602, "lon": 29.0300610 },
+    { "lat": 41.0493261, "lon": 29.0300948 },
+    { "lat": 41.0495433, "lon": 29.0304795 },
+    { "lat": 41.0495773, "lon": 29.0304457 }
+  ],
+  "tags": {
+    "bridge:support": "pylon",
+    "height": "125 m",
+    "min_height": "120 m",
+    "surface": "concrete",
+    "surface:colour": "grey"
+  }
+},
+{
+  "type": "way",
+  "id": 403255157,
+  "bounds": {
+    "minlat": 41.0493261,
+    "minlon": 29.0300610,
+    "maxlat": 41.0495773,
+    "maxlon": 29.0304795
+  },
+  "nodes": [
+    4056195929,
+    4056195930,
+    4056195927,
+    4056195932,
+    4056195929
+  ],
+  "geometry": [
+    { "lat": 41.0495773, "lon": 29.0304457 },
+    { "lat": 41.0493602, "lon": 29.0300610 },
+    { "lat": 41.0493261, "lon": 29.0300948 },
+    { "lat": 41.0495433, "lon": 29.0304795 },
+    { "lat": 41.0495773, "lon": 29.0304457 }
+  ],
+  "tags": {
+    "bridge:support": "yes",
+    "building:part": "yes",
+    "height": "155 m",
+    "min_height": "152 m",
+    "surface": "concrete",
+    "surface:colour": "grey"
+  }
+},
+{
+  "type": "way",
+  "id": 403255158,
+  "bounds": {
+    "minlat": 41.0398976,
+    "minlon": 29.0285219,
+    "maxlat": 41.0510762,
+    "maxlon": 29.0402554
+  },
+  "nodes": [
+    4485975257,
+    248631329,
+    248631330,
+    4485975256,
+    4485975259,
+    2362619943,
+    2362619949,
+    5314032604,
+    4485975257
+  ],
+  "geometry": [
+    { "lat": 41.0510762, "lon": 29.0288123 },
+    { "lat": 41.0510170, "lon": 29.0287188 },
+    { "lat": 41.0509499, "lon": 29.0286101 },
+    { "lat": 41.0508956, "lon": 29.0285219 },
+    { "lat": 41.0398976, "lon": 29.0399543 },
+    { "lat": 41.0399594, "lon": 29.0400517 },
+    { "lat": 41.0400268, "lon": 29.0401723 },
+    { "lat": 41.0400760, "lon": 29.0402554 },
+    { "lat": 41.0510762, "lon": 29.0288123 }
+  ],
+  "tags": {
+    "bridge": "yes",
+    "bridge:structure": "suspension",
+    "height": "65 m",
+    "image": "https://photos.app.goo.gl/AXHTuFXMXeUsckvD9",
+    "layer": "1",
+    "man_made": "bridge",
+    "min_height": "64 m",
+    "name": "15 Temmuz Şehitler Köprüsü",
+    "name:af": "Bosporus-brug",
+    "name:ar": "جسر شهداء 15 يوليو",
+    "name:az": "15 iyul Şəhidlər Körpüsü",
+    "name:be": "Мост Пакутнікаў 15 Ліпеня",
+    "name:bg": "Босфорски мост",
+    "name:bn": "বসফরাস সেতু",
+    "name:bs": "Most šehida 15. jula",
+    "name:ca": "Pont dels màrtirs del 15 de juliol",
+    "name:cs": "Bosporský most",
+    "name:da": "Bosporusbroen",
+    "name:de": "Brücke der Märtyrer des 15. Juli",
+    "name:el": "Γέφυρα των Μαρτύρων της 15ης Ιουλίου",
+    "name:en": "Bosphorus Bridge",
+    "name:eo": "Bosporo-ponto",
+    "name:es": "Puente del Bósforo",
+    "name:eu": "Bosforoko zubia",
+    "name:fa": "پل بسفر",
+    "name:fr": "Pont des Martyrs du 15-Juillet",
+    "name:gl": "Ponte dos Mártires do 15 de xullo",
+    "name:he": "גשר הבוספורוס",
+    "name:hr": "Most mučenika 15. srpnja",
+    "name:hu": "Július 15. vértanúinak hídja",
+    "name:hy": "Բոսֆորի կամուրջ",
+    "name:id": "Jembatan Martir 15 Juli",
+    "name:it": "Ponte dei Martiri del 15 luglio",
+    "name:ja": "7月15日殉教者の橋",
+    "name:kk": "Босфор көпірі",
+    "name:ko": "7월 15일 순교자의 다리",
+    "name:ku": "Pira Şehîdan a 15ê Tîrmehê",
+    "name:lt": "Bosforo tiltas",
+    "name:lv": "Bosfora tilts",
+    "name:mk": "Босфорски Мост",
+    "name:mr": "बॉस्फोरस पूल",
+    "name:nl": "Bosporusbrug",
+    "name:pl": "Most Męczenników 15 Lipca",
+    "name:pt": "Ponte do Bósforo",
+    "name:ro": "Podul Bosfor",
+    "name:ru": "Мост Мучеников 15 Июля",
+    "name:sk": "Bosporský most",
+    "name:sl": "Bosporski most",
+    "name:so": "Buundada Halyeeyadii 15ka Luuliyo",
+    "name:sq": "Ura “Dëshmorët e 15 Korrikut“",
+    "name:sr": "Most mučenika 15. jula",
+    "name:sv": "15 juli-martyrernas bro",
+    "name:tk": "15-nji iýul Şehitler köprüsi",
+    "name:ug": "بوغاز كۆۋرۈكى",
+    "name:uk": "Міст Мучеників 15 липня",
+    "name:ur": "باسفورس پل",
+    "name:vi": "Cầu nguyện tử đạo ngày 15 tháng 7",
+    "name:zh": "7月15日烈士大橋",
+    "old_name:pl": "Most Bosforski",
+    "old_name:ru": "Босфо́рский мост",
+    "url": "https://youtu.be/lObpU8MIN2c?si=e6dVLBKR3F4hdy4f&t=136",
+    "wikidata": "Q4484",
+    "wikimedia_commons": "Category:Bosphorus Bridge",
+    "wikipedia": "tr:15 Temmuz Şehitler Köprüsü"
+  }
+}
+
+  ]
+}

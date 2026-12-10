@@ -10,6 +10,7 @@ const ENVIRONMENT_SCENE := preload("res://scenes/environment/environment.tscn")
 
 var environment: Node
 var sea_traffic: SeaTraffic
+var bosphorus_bridge: BosphorusBridge
 
 var world_root: Node3D
 var player: PlayerController
@@ -175,6 +176,15 @@ func _on_region_loaded(id: String, root: Node3D) -> void:
 			sea_traffic.name = "SeaTraffic"
 			world_root.add_child(sea_traffic)
 		sea_traffic.setup(root)
+	# 15 Temmuz Şehitler Köprüsü spans Ortaköy and Beylerbeyi; built once and kept.
+	if (id == "istanbul_ortakoy" or id == "istanbul_beylerbeyi") and bosphorus_bridge == null:
+		bosphorus_bridge = BosphorusBridge.new()
+		bosphorus_bridge.name = "BosphorusBridge"
+		bosphorus_bridge.end_heights = BosphorusBridge.LAND_END_HEIGHTS
+		if bosphorus_bridge.build():
+			world_root.add_child(bosphorus_bridge)
+		else:
+			bosphorus_bridge.free()
 
 
 func _spawn_vehicles(region_id: String, region: RegionRoot) -> void:

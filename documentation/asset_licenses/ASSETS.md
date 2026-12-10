@@ -106,12 +106,15 @@ skill'leri (`blender-asset-qa` QA betiği, `blender-export-pipelines` GLB dışa
 |---|---|---|---|
 | Beyoğlu–Galata–Karaköy harita verisi (binalar, yollar, kıyı çizgisi, parklar, ağaç sıraları, yer adları). Kutu: 41.0205–41.0385 K, 28.968–28.990 D. Overpass API ile indirildi (maps.mail.ru aynası). | https://www.openstreetmap.org/ | **ODbL 1.0** — © OpenStreetMap contributors | Ham veri: `data/osm/beyoglu_overpass.json`; dönüştürülmüş bölge paketi: `data/regions/istanbul_beyoglu.json` |
 | Eminönü–Sultanahmet harita verisi (Galata Köprüsü'nün güney yarısı, Yeni Cami, Ayasofya, Sultanahmet Camii ve OSM Simple 3D Buildings parçaları: kubbeler, minareler, yarım kubbeler). Kutu: 41.0025–41.0205 K, 28.968–28.990 D. | https://www.openstreetmap.org/ | **ODbL 1.0** — © OpenStreetMap contributors | Ham veri: `data/osm/sultanahmet_overpass.json`; bölge paketi: `data/regions/istanbul_sultanahmet.json` |
+| Boğaz kıyısı harita verisi, dört karo: Kabataş (41.0205–41.0385 K, 28.990–29.012 D), Beşiktaş (41.0385–41.0565 K, 28.990–29.012 D), Ortaköy (41.0385–41.0565 K, 29.012–29.034 D), Beylerbeyi (41.0385–41.0565 K, 29.034–29.056 D). Overpass aynaları çalışmadığı için resmî OSM API 0.6 `map` çağrısıyla, her karo 4×4 alt kutuda indirilip birleştirildi (2026-12-10). | https://www.openstreetmap.org/ | **ODbL 1.0** — © OpenStreetMap contributors | Ham veri: `data/osm/{kabatas,besiktas,ortakoy,beylerbeyi}_overpass.json`; bölge paketleri: `data/regions/istanbul_{kabatas,besiktas,ortakoy,beylerbeyi}.json` |
+| 15 Temmuz Şehitler Köprüsü geometrisi: köprü dış hattı (way 403255158, `man_made=bridge`, `bridge:structure=suspension`) ve kule taban izleri. Köprü modeli bu ölçülerden prosedürel üretilir (kule yüksekliği, kablo sehimi, askılar kural tabanlıdır). | https://www.openstreetmap.org/way/403255158 | **ODbL 1.0** — © OpenStreetMap contributors | `data/osm/bosphorus_bridge.json` → `scripts/world/builders/bosphorus_bridge.gd` |
 
 ## İstanbul arazisi — Copernicus DEM GLO-30
 
 | Veri | Kaynak | Lisans | Proje yolu |
 |---|---|---|---|
 | 30 m sayısal yükseklik modeli, pafta N41 E028 (`Copernicus_DSM_COG_10_N41_00_E028_00_DEM.tif`) | https://copernicus-dem-30m.s3.amazonaws.com/ (AWS Open Data, ESA) | Copernicus DEM lisansı — ücretsiz, ticari kullanım dahil; atıf zorunlu | Ham GeoTIFF repoda **yok** (20 MB; yukarıdaki adresten indirilir). Dönüştürücü 10 m'lik bir yükseklik ızgarası üretip bölge JSON'una (`terrain`) yazar. |
+| 30 m sayısal yükseklik modeli, pafta N41 E029 (`Copernicus_DSM_COG_10_N41_00_E029_00_DEM.tif`) — Boğaz karoları 29.0° D'nin doğusuna taşar; dönüştürücü iki paftayı batıdan doğuya birleştirir | https://copernicus-dem-30m.s3.amazonaws.com/ (AWS Open Data, ESA) | Copernicus DEM lisansı — ücretsiz, ticari kullanım dahil; atıf zorunlu | Ham GeoTIFF repoda **yok** (9,5 MB). |
 
 **Atıf:** "Copernicus DEM © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under
 COPERNICUS by the European Union and ESA; all rights reserved." DEM bir yüzey modelidir (binalar dahil), bu yüzden

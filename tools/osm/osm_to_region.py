@@ -64,9 +64,13 @@ def terrain_grid(dem_path, proj, x0, y0, x1, y1):
     above it."""
     import tifffile
     from scipy import ndimage
-    dem = tifffile.imread(dem_path).astype(np.float64)
-    rows, cols = dem.shape
-    # Tile N41 E028: row 0 = 42 N, col 0 = 28 E (1 arc-second pixels).
+    # One or more N41 tiles side by side (E028, E029, ...), west to east:
+    # row 0 = 42 N, col 0 = the first tile's west edge (1 arc-second pixels).
+    paths = dem_path if isinstance(dem_path, (list, tuple)) else [dem_path]
+    tiles = sorted(paths, key=lambda q: int(q.split("_E")[-1][:3]) if "_E" in q else (29 if "E029" in q else 28))
+    dem = np.concatenate([tifffile.imread(q).astype(np.float64) for q in tiles], axis=1)
+    rows = dem.shape[0]
+    cols = dem.shape[1] // len(tiles)  # pixels per degree of longitude
     lat_top, lon_left = 42.0, 28.0
     s_lat, n_lat = proj.inverse(0, y0)[0] - 0.01, proj.inverse(0, y1)[0] + 0.01
     w_lon, e_lon = proj.inverse(x0, 0)[1] - 0.01, proj.inverse(x1, 0)[1] + 0.01
@@ -186,7 +190,8 @@ def main():
     ap.add_argument("--id", required=True)
     ap.add_argument("--name", required=True)
     ap.add_argument("--origin", nargs=2, type=float, help="lat lon of the shared world origin (default bbox centre)")
-    ap.add_argument("--dem", help="Copernicus GLO-30 DEM GeoTIFF (tile N41 E028) for terrain heights")
+    ap.add_argument("--dem", nargs="+", help="Copernicus GLO-30 DEM GeoTIFF tiles, west to east from N41 E028 "
+                    "(name must contain E028 / E029) for terrain heights")
     a = ap.parse_args()
     s, w, n, e = a.bbox
     proj = Proj(*a.origin) if a.origin else Proj(0.5 * (s + n), 0.5 * (w + e))
@@ -240,6 +245,7 @@ def main():
     roads_out = []
     car_geoms, walk_geoms = [], []
     bridge_lines = []
+    suspension = []
     for wy in ways.values():
         t = wy.get("tags", {})
         hw = t.get("highway")
@@ -251,6 +257,13 @@ def main():
         if len(cs) < 2:
             continue
         line = LineString(cs)
+        # Suspension bridges (Bosphorus) get a dedicated 3D structure in game
+        # (BosphorusBridge); only their axis is exported, no ground road.
+        if t.get("bridge:structure") == "suspension" or "Şehitler Köprüsü" in t.get("name", ""):
+            suspension.append({"name": t.get("name", ""), "osm_id": wy.get("id"), "layer": t.get("layer", ""),
+                               "lanes": t.get("lanes", ""),
+                               "points": [[r2(x), r2(-y)] for x, y in line.coords]})
+            continue
         width = CAR.get(hw) or WALK.get(hw)
         try:
             lanes = int(t.get("lanes", "0"))
@@ -705,6 +718,7 @@ def main():
         "terrain": terrain,
         "parts": parts,
         "bridges": bridges,
+        "suspension_bridges": suspension,
         "sea": tri_layer(frame.difference(land), 1.0),
         "curbs": rings_of(car),
         "quay": quay,

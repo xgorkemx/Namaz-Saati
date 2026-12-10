@@ -26,7 +26,8 @@
     ]
    },
    "neighbors": [
-    "istanbul_sultanahmet"
+    "istanbul_sultanahmet",
+    "istanbul_kabatas"
    ],
    "connections": [],
    "notes": "OpenStreetMap verisinden 1:1 ölçekli (© OpenStreetMap contributors, ODbL). Kaynak kutu 41.0205–41.0385 N, 28.968–28.990 E; tools/osm/osm_to_region.py ile üretilir. Arazi: Copernicus GLO-30 DEM. Güney kenarı Galata Köprüsü ile istanbul_sultanahmet bölgesine açılır."
@@ -53,6 +54,101 @@
    ],
    "connections": [],
    "notes": "OpenStreetMap verisinden 1:1 (© OpenStreetMap contributors, ODbL); arazi Copernicus GLO-30 DEM. Kutu 41.0025–41.0205 N, 28.968–28.990 E, ortak orijin 41.0295 N 28.979 E. Ayasofya, Sultanahmet Camii, Topkapı, Yeni Cami, Mısır Çarşısı; OSM 3B parçaları (kubbe, minare) kullanılır."
+  },
+  {
+   "id": "istanbul_kabatas",
+   "name": "Kabataş — Dolmabahçe — Üsküdar kıyısı",
+   "district": "Beşiktaş",
+   "enabled": true,
+   "scene": "res://scenes/world/regions/istanbul_kabatas.tscn",
+   "data": "res://data/regions/istanbul_kabatas.json",
+   "bounds": {
+    "min": [
+     923.74,
+     -995.17
+    ],
+    "max": [
+     2771.23,
+     995.17
+    ]
+   },
+   "neighbors": [
+    "istanbul_beyoglu",
+    "istanbul_besiktas"
+   ],
+   "connections": [],
+   "notes": "OpenStreetMap verisinden 1:1 (© OpenStreetMap contributors, ODbL); arazi Copernicus GLO-30 DEM (N41E028 + N41E029 karoları). Ortak orijin 41.0295 N 28.979 E; tools/osm/osm_to_region.py ile üretilir. Kutu 41.0205–41.0385 N, 28.990–29.012 E. Kabataş iskelesi, Dolmabahçe kıyısı; doğu kenarında Üsküdar sahili."
+  },
+  {
+   "id": "istanbul_besiktas",
+   "name": "Beşiktaş — Dolmabahçe",
+   "district": "Beşiktaş",
+   "enabled": true,
+   "scene": "res://scenes/world/regions/istanbul_besiktas.tscn",
+   "data": "res://data/regions/istanbul_besiktas.json",
+   "bounds": {
+    "min": [
+     923.74,
+     -2985.5
+    ],
+    "max": [
+     2771.23,
+     -995.17
+    ]
+   },
+   "neighbors": [
+    "istanbul_kabatas",
+    "istanbul_ortakoy"
+   ],
+   "connections": [],
+   "notes": "OpenStreetMap verisinden 1:1 (© OpenStreetMap contributors, ODbL); arazi Copernicus GLO-30 DEM (N41E028 + N41E029 karoları). Ortak orijin 41.0295 N 28.979 E; tools/osm/osm_to_region.py ile üretilir. Kutu 41.0385–41.0565 N, 28.990–29.012 E. Dolmabahçe Sarayı, Beşiktaş çarşısı ve iskelesi."
+  },
+  {
+   "id": "istanbul_ortakoy",
+   "name": "Ortaköy — Kuruçeşme",
+   "district": "Beşiktaş",
+   "enabled": true,
+   "scene": "res://scenes/world/regions/istanbul_ortakoy.tscn",
+   "data": "res://data/regions/istanbul_ortakoy.json",
+   "bounds": {
+    "min": [
+     2771.23,
+     -2985.5
+    ],
+    "max": [
+     4618.72,
+     -995.17
+    ]
+   },
+   "neighbors": [
+    "istanbul_besiktas",
+    "istanbul_beylerbeyi"
+   ],
+   "connections": [],
+   "notes": "OpenStreetMap verisinden 1:1 (© OpenStreetMap contributors, ODbL); arazi Copernicus GLO-30 DEM (N41E028 + N41E029 karoları). Ortak orijin 41.0295 N 28.979 E; tools/osm/osm_to_region.py ile üretilir. Kutu 41.0385–41.0565 N, 29.012–29.034 E. Ortaköy Camii ve meydanı; 15 Temmuz Şehitler Köprüsü'nün Avrupa ayağı."
+  },
+  {
+   "id": "istanbul_beylerbeyi",
+   "name": "Beylerbeyi — Kuzguncuk",
+   "district": "Üsküdar",
+   "enabled": true,
+   "scene": "res://scenes/world/regions/istanbul_beylerbeyi.tscn",
+   "data": "res://data/regions/istanbul_beylerbeyi.json",
+   "bounds": {
+    "min": [
+     4618.72,
+     -2985.5
+    ],
+    "max": [
+     6466.21,
+     -995.17
+    ]
+   },
+   "neighbors": [
+    "istanbul_ortakoy"
+   ],
+   "connections": [],
+   "notes": "OpenStreetMap verisinden 1:1 (© OpenStreetMap contributors, ODbL); arazi Copernicus GLO-30 DEM (N41E028 + N41E029 karoları). Ortak orijin 41.0295 N 28.979 E; tools/osm/osm_to_region.py ile üretilir. Kutu 41.0385–41.0565 N, 29.034–29.056 E. Beylerbeyi Sarayı; köprünün Asya ayağı."
   },
   {
    "id": "downtown_core",

@@ -29,6 +29,15 @@ const SULTANAHMET_SHOTS := [
 	["sa_seam", Vector3(-300, 140, 1250), Vector3(-430, 0, 900)],
 ]
 
+## Bosphorus regions (Kabataş, Beşiktaş, Ortaköy, Beylerbeyi) and the bridge.
+const BOSPHORUS_SHOTS := [
+	["bo_aerial", Vector3(4150, 150, -1250), Vector3(4700, 45, -1830)],
+	["bo_bridge_side", Vector3(3950, 18, -1208), Vector3(4650, 50, -1768)],
+	["bo_ortakoy", Vector3(4070, 9, -1770), Vector3(4031, 25, -1968)],
+	["bo_besiktas", Vector3(2500, 160, -650), Vector3(1950, 0, -1250)],
+	["bo_kabatas", Vector3(2300, 260, 700), Vector3(1500, 0, -300)],
+]
+
 const ALL_SHOTS := [
 	["aerial", Vector3(-170, 120, 170), Vector3(0, 0, 0)],
 	["avenue", Vector3(-3, 1.7, 55), Vector3(-1, 5, -60)],
@@ -88,6 +97,8 @@ func _ready() -> void:
 		shot_list = ISTANBUL_SHOTS
 	elif region_id == "istanbul_sultanahmet":
 		shot_list = SULTANAHMET_SHOTS
+	elif region_id in ["istanbul_kabatas", "istanbul_besiktas", "istanbul_ortakoy", "istanbul_beylerbeyi"]:
+		shot_list = BOSPHORUS_SHOTS
 	for s in shot_list:
 		if only.is_empty() or only.has(s[0]):
 			SHOTS.append(s)
@@ -108,6 +119,14 @@ func _ready() -> void:
 		add_child(r_extra)
 		_regions.append(r_extra)
 	print("REGION_BUILD_MS ", Time.get_ticks_msec() - t0)
+	var ids: Array = [region_id] + Array(also)
+	if ids.has("istanbul_ortakoy") or ids.has("istanbul_beylerbeyi"):
+		var br := BosphorusBridge.new()
+		br.end_heights = BosphorusBridge.LAND_END_HEIGHTS
+		print("BRIDGE_BUILD ", br.build())
+		add_child(br)
+		if only.is_empty() or only.has("bo_deck"):
+			SHOTS.append(["bo_deck", br._axis3(260.0, -4.0, 1.7), br._axis3(900.0, -4.0, 6.0)])
 	if "--sea" in OS.get_cmdline_user_args():
 		var sea := SeaTraffic.new()
 		add_child(sea)

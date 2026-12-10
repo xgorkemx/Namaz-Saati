@@ -234,13 +234,27 @@ documentation/               Asset lisansları, geliştirme günlüğü
 ```
 
 ### İstanbul haritası (OpenStreetMap + Copernicus DEM)
-Ana harita İstanbul'un iki komşu bölgesidir, ikisi de gerçek ölçekte (≈1,85 × 2 km) ve aynı koordinat merkezinde:
+Ana harita İstanbul'un altı komşu bölgesidir; hepsi gerçek ölçekte (karo başına ≈1,85 × 2 km) ve aynı koordinat merkezindedir:
 
 - **Beyoğlu–Galata–Karaköy** (`istanbul_beyoglu`): İstiklal, Tarlabaşı, Kemeraltı, Necatibey, Galip Dede, Sıraselviler…
   Oyuncu Galata Kulesi'nin yanında başlar.
 - **Eminönü–Sultanahmet** (`istanbul_sultanahmet`): Galata Köprüsü'nün güney yarısı, Yeni Cami, Divanyolu, Ayasofya,
   Sultanahmet Camii (OSM 3B parçalarıyla: ana kubbe, yarım kubbeler, altı minare), At Meydanı.
   İki bölge z = 995,17'de birleşir; köprü sınırdan geçer ve sınır duvarı bu kenarda açıktır.
+- **Kabataş–Dolmabahçe** (`istanbul_kabatas`), **Beşiktaş** (`istanbul_besiktas`), **Ortaköy** (`istanbul_ortakoy`) ve
+  **Beylerbeyi** (`istanbul_beylerbeyi`): Boğaz kıyısı boyunca doğuya/kuzeye uzanan dört karo (Dolmabahçe Sarayı,
+  Beşiktaş çarşısı, Ortaköy Camii, Beylerbeyi Sarayı; Kabataş karosunun doğu kenarında Üsküdar sahili).
+- **15 Temmuz Şehitler Köprüsü**: Ortaköy ile Beylerbeyi arasında, OSM'deki köprü dış hattı ve kule izlerinden
+  (way 403255158) `BosphorusBridge` (`scripts/world/builders/bosphorus_bridge.gd`) ile prosedürel kurulur: ≈1550 m tabliye (31,5 m genişlik,
+  3+3 şerit, refüj, korkuluk), 165 m kuleler, parabolik ana kablolar, zikzak askılar, gece LED hatları; tabliye ortada
+  deniz üstünde ≈68 m'dir. Üzerinde yürünür ve sürülür (çarpışma var); iki uç karadaki arazi yüksekliğine bağlanır.
+  Oyunda Ortaköy veya Beylerbeyi yüklendiğinde bir kez kurulur ve kalır.
+
+Boğaz'da deniz trafiği vardır (`SeaTraffic`, rotalar `data/istanbul/sea_routes.json`): Karaköy–Eminönü–Kadıköy
+vapurları iskelelere yanaşır, kargo gemileri köprünün altından Boğaz boyunca geçer, motorbotlar ve balıkçı
+tekneleri dolaşır. Kıyıda simit tezgâhları, çay bahçeleri ve balıkçı tekneleri; camilerde ayrıntılı minareler
+(şerefe, külah, alem) bulunur. **F7** en yakın camilerden ezanı başlatır/durdurur; vakit gelince (oyun saati) ezan
+kendiliğinden okunur (ses: Wikimedia Commons, CC0).
 
 Arazi gerçek: Copernicus GLO-30 yükseklik modelinden 10 m ızgara (Galata ≈48 m, Taksim ≈79 m, Karaköy ≈3 m, deniz 0).
 Sokaklar, kaldırımlar, rıhtım ve binalar yokuşu izler. Binalarda kiremit kırma çatılar, sokak cephelerinde cumba ve
@@ -266,6 +280,12 @@ python3 tools/osm/osm_to_region.py data/osm/beyoglu_overpass.json data/regions/i
     --bbox 41.0205 28.968 41.0385 28.990 --id istanbul_beyoglu --name "Beyoğlu" --origin 41.0295 28.979 --dem cop.tif
 python3 tools/osm/osm_to_region.py data/osm/sultanahmet_overpass.json data/regions/istanbul_sultanahmet.json \
     --bbox 41.0025 28.968 41.0205 28.990 --id istanbul_sultanahmet --name "Eminönü–Sultanahmet" --origin 41.0295 28.979 --dem cop.tif
+# Doğudaki karolar iki DEM karosu ister (batıdan doğuya; dosya adında E028 / E029 olmalı):
+curl -o N41E028.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N41_00_E028_00_DEM/Copernicus_DSM_COG_10_N41_00_E028_00_DEM.tif
+curl -o N41E029.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N41_00_E029_00_DEM/Copernicus_DSM_COG_10_N41_00_E029_00_DEM.tif
+python3 tools/osm/osm_to_region.py data/osm/ortakoy_overpass.json data/regions/istanbul_ortakoy.json \
+    --bbox 41.0385 29.012 41.0565 29.034 --id istanbul_ortakoy --name "Ortaköy" --origin 41.0295 28.979 --dem N41E028.tif N41E029.tif
+# (kabatas 41.0205 28.990 41.0385 29.012 · besiktas 41.0385 28.990 41.0565 29.012 · beylerbeyi 41.0385 29.034 41.0565 29.056)
 ```
 Dönüştürücü (shapely + mapbox_earcut + numpy/scipy/tifffile) OSM verisini oyun paketine çevirir: arazi ızgarası,
 zemin katmanları, kaldırım kenarları, rıhtım, köprü tabliyeleri, bina tabanları + yükseklikleri + türleri, OSM 3B
@@ -285,6 +305,10 @@ Birim metredir ve Y yukarıdır.
 |---|---|---|
 | **istanbul_beyoglu – Beyoğlu–Galata–Karaköy (OpenStreetMap, 1:1)** | **Aktif — ana harita** | −923.7…923.7 / −995.2…995.2 |
 | **istanbul_sultanahmet – Eminönü–Sultanahmet (OpenStreetMap, 1:1)** | **Aktif** | −923.7…923.7 / 995.2…2985.5 |
+| **istanbul_kabatas – Kabataş–Dolmabahçe (OpenStreetMap, 1:1)** | **Aktif** | 923.7…2771.2 / −995.2…995.2 |
+| **istanbul_besiktas – Beşiktaş (OpenStreetMap, 1:1)** | **Aktif** | 923.7…2771.2 / −2985.5…−995.2 |
+| **istanbul_ortakoy – Ortaköy (OpenStreetMap, 1:1)** | **Aktif** | 2771.2…4618.7 / −2985.5…−995.2 |
+| **istanbul_beylerbeyi – Beylerbeyi (OpenStreetMap, 1:1)** | **Aktif** | 4618.7…6466.2 / −2985.5…−995.2 |
 | downtown_core – Solano Merkez | Kapalı (Port Solano) | −111…111 / −111…111 |
 | commercial_east – Doğu Çarşı | Kapalı (Port Solano) | 111…399 / −111…111 |
 | commercial_east_outer – Doğu Çarşı dış | Planlı | 399…471 / −111…111 |
