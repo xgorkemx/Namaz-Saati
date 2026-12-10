@@ -63,10 +63,15 @@ derle* depo kökünde `build/StandaloneWindows64/PortSolano.exe` üretir.
 ## Durum
 
 Unity 6000.3.30f1 ile Windows ve Linux için derlendi (0 hata, 0 uyarı).
-Linux derlemesi yazılım çizicide çalıştırılıp denendi: bölge 0,8 sn'de
-yükleniyor, karakter zeminde duruyor ve yürüyor, ekran görüntüleri alındı
-(`PortSolano.x86_64 --shots <klasör>`). Windows `.exe` bu ortamda
-çalıştırılamadı; GitHub Actions (GameCI) derlemesi de gizli değerler
-eklenmediği için henüz hiç çalışmadı.
+Linux derlemesi yazılım çizicide çalıştırılıp ekran görüntüleriyle denendi
+(`PortSolano.x86_64 --shots <klasör>`): cephe seti, çatılar, bina
+ayrıntıları, camiler, köprü, ağaçlar ve yürüyen karakter görüntülerde
+doğrulandı; bölge 2,5 sn'de yükleniyor. Ölçümler ve denenmeyenler:
+`documentation/development_log/2026-12-10_unity_u1.md`.
+
+Windows `.exe` bu ortamda çalıştırılamadı ve gerçek ekran kartında kare hızı
+ölçülmedi. GitHub Actions (GameCI) derlemesi gizli değerler eklenmediği için
+henüz hiç çalışmadı.
 
 Harita verisi: © OpenStreetMap katkıcıları (ODbL). Arazi: Copernicus GLO-30.
+Modeller: Poly Haven (CC0), Quaternius (CC0). Ayrıntı: `documentation/asset_licenses/ASSETS.md`.
