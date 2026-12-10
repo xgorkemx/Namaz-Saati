@@ -25,9 +25,34 @@
      995.17
     ]
    },
-   "neighbors": [],
+   "neighbors": [
+    "istanbul_sultanahmet"
+   ],
    "connections": [],
-   "notes": "OpenStreetMap verisinden 1:1 ölçekli (© OpenStreetMap contributors, ODbL). Kaynak kutu 41.0205–41.0385 N, 28.968–28.990 E; tools/osm/osm_to_region.py ile üretilir. Arazi şimdilik düz."
+   "notes": "OpenStreetMap verisinden 1:1 ölçekli (© OpenStreetMap contributors, ODbL). Kaynak kutu 41.0205–41.0385 N, 28.968–28.990 E; tools/osm/osm_to_region.py ile üretilir. Arazi: Copernicus GLO-30 DEM. Güney kenarı Galata Köprüsü ile istanbul_sultanahmet bölgesine açılır."
+  },
+  {
+   "id": "istanbul_sultanahmet",
+   "name": "Eminönü — Sultanahmet",
+   "district": "Fatih",
+   "enabled": true,
+   "scene": "res://scenes/world/regions/istanbul_sultanahmet.tscn",
+   "data": "res://data/regions/istanbul_sultanahmet.json",
+   "bounds": {
+    "min": [
+     -923.74,
+     995.17
+    ],
+    "max": [
+     923.74,
+     2985.5
+    ]
+   },
+   "neighbors": [
+    "istanbul_beyoglu"
+   ],
+   "connections": [],
+   "notes": "OpenStreetMap verisinden 1:1 (© OpenStreetMap contributors, ODbL); arazi Copernicus GLO-30 DEM. Kutu 41.0025–41.0205 N, 28.968–28.990 E, ortak orijin 41.0295 N 28.979 E. Ayasofya, Sultanahmet Camii, Topkapı, Yeni Cami, Mısır Çarşısı; OSM 3B parçaları (kubbe, minare) kullanılır."
   },
   {
    "id": "downtown_core",

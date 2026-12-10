@@ -17,6 +17,17 @@ const ISTANBUL_SHOTS := [
 	["ist_street", Vector3(-370, 1.7, 330), Vector3(-342, 3, 446)],
 ]
 
+const SULTANAHMET_SHOTS := [
+	["sa_aerial", Vector3(-700, 420, 900), Vector3(-150, 0, 2300)],
+	["sa_ayasofya", Vector3(-30, 48, 2440), Vector3(101, 22, 2311)],
+	["sa_bluemosque", Vector3(-60, 18, 2520), Vector3(-185, 28, 2665)],
+	["sa_hippodrome", Vector3(-245, 1.7, 2480), Vector3(-200, 15, 2640)],
+	["sa_bridge", Vector3(-520, 6, 1150), Vector3(-430, 4, 880)],
+	["sa_eminonu", Vector3(-560, 14, 1220), Vector3(-639, 18, 1371)],
+	["sa_divanyolu", Vector3(-250, 1.7, 2375), Vector3(-90, 4, 2378)],
+	["sa_seam", Vector3(-300, 140, 1250), Vector3(-430, 0, 900)],
+]
+
 const ALL_SHOTS := [
 	["aerial", Vector3(-170, 120, 170), Vector3(0, 0, 0)],
 	["avenue", Vector3(-3, 1.7, 55), Vector3(-1, 5, -60)],
@@ -37,7 +48,11 @@ const ALL_SHOTS := [
 var SHOTS: Array = []
 
 var _cam: Camera3D
+var _region: Node3D
+var _regions: Array[Node3D] = []
 var _frame := 0
+## Frames to wait on each shot (temporal effects: TAA, SDFGI, auto exposure).
+var _settle := 8
 var _shot := 0
 var _out := "user://"
 
@@ -46,6 +61,7 @@ func _ready() -> void:
 	var only: PackedStringArray = []
 	var time := -1.0
 	var east := false
+	var also: PackedStringArray = []
 	var region_id := WorldManager.start_region
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -58,7 +74,16 @@ func _ready() -> void:
 			east = true
 		elif a.begins_with("--region="):
 			region_id = a.get_slice("=", 1)
-	for s in (ISTANBUL_SHOTS if region_id == "istanbul_beyoglu" else ALL_SHOTS):
+		elif a.begins_with("--settle="):
+			_settle = maxi(1, int(a.get_slice("=", 1)))
+		elif a.begins_with("--also="):
+			also = a.get_slice("=", 1).split(",")
+	var shot_list: Array = ALL_SHOTS
+	if region_id == "istanbul_beyoglu":
+		shot_list = ISTANBUL_SHOTS
+	elif region_id == "istanbul_sultanahmet":
+		shot_list = SULTANAHMET_SHOTS
+	for s in shot_list:
 		if only.is_empty() or only.has(s[0]):
 			SHOTS.append(s)
 	var env: Node3D = preload("res://scenes/environment/environment.tscn").instantiate()
@@ -70,6 +95,13 @@ func _ready() -> void:
 	var region: Node3D = load(def.scene_path).instantiate()
 	region.setup(def, {})
 	add_child(region)
+	_region = region
+	_regions.append(region)
+	for extra in also:
+		var r_extra: Node3D = load(WorldManager.get_region(extra).scene_path).instantiate()
+		r_extra.setup(WorldManager.get_region(extra), {})
+		add_child(r_extra)
+		_regions.append(r_extra)
 	print("REGION_BUILD_MS ", Time.get_ticks_msec() - t0)
 	print("REGION_STATS ", JSON.stringify(region.stats))
 	if east:
@@ -84,13 +116,27 @@ func _ready() -> void:
 
 func _place(i: int) -> void:
 	var s: Array = SHOTS[i]
-	_cam.look_at_from_position(s[1], s[2])
+	var from: Vector3 = s[1]
+	var to: Vector3 = s[2]
+	# Terrain regions: shot heights are relative to the ground below.
+	from.y += _ground(from)
+	to.y += _ground(to)
+	_cam.look_at_from_position(from, to)
+
+
+func _ground(p: Vector3) -> float:
+	for r in _regions:
+		var d: RegionDefinition = r.get("definition")
+		if r.has_method("height_at") and (d == null or d.bounds.has_point(Vector2(p.x, p.z))):
+			return r.height_at(p.x, p.z)
+	return 0.0
 
 
 func _process(_d: float) -> void:
 	_frame += 1
-	if _frame % 8 != 0:
+	if _frame < _settle:
 		return
+	_frame = 0
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(_out + "city_%s.png" % SHOTS[_shot][0])
 	print("SHOT ", SHOTS[_shot][0], " fps=", Engine.get_frames_per_second(),

@@ -74,6 +74,14 @@ Zaman: **T** saati 1 saat ileri al · **N** gün/gece döngüsünü başlat/durd
   Ek olarak `WorldManager` güvenlik ağı, sınır dışına çıkan veya dünyadan düşen oyuncuyu geri döndürür.
 - **Kayıt sistemi:** JSON tabanlıdır (`user://saves/`). `persist` grubundaki her nesne kendi durumunu kaydeder.
 - **Grafik:** PBR, AgX tonemap, SSAO/SSIL/SSR/glow/hacimsel sis (Forward+), derinlik sisi ve hava perspektifi kullanılır.
+  Beş kalite seviyesi (**F8** ile değişir): Düşük, Orta, Yüksek, Ultra, **Maksimum** (masaüstünde varsayılan).
+  Maksimum: TAA + 4× MSAA, 16× anizotropik filtre, Ultra SSAO/SSIL, 128 adımlı SSR, 500 m güneş gölgesi
+  (16K atlas, PCSS yumuşak gölge — duvar dibinde keskin, uzakta yumuşak), 512'lik gökyüzü yansıması, uzak alan
+  bulanıklığı, geniş bloom. Binalarda pencere arkasında gerçek derinlikli odalar (interior mapping, kit'in CC0 oda
+  görselleri), 18 cm içeride cam + görünen pervaz (paralaks), Fresnel cam yansıması, sıva/taş derz/korniş kabartması
+  (normal), kiremitlerde yuvarlak profil normali; deniz üç katmanlı kayan dalga normali ve SSR ile şehri yansıtır.
+  Deneysel: `--sdfgi` (gerçek zamanlı GI; dar sokakları fazla karartıyor) ve `--auto-exposure` (açık manzarayı
+  soluklaştırıyor) — ikisi de testte kötü sonuç verdiği için varsayılan kapalı.
   4 kalite ön ayarı vardır. Performans için MultiMesh ile toplu çizim, importer LOD'ları, görünürlük mesafeleri ve occluder'lar kullanılır.
 
 ## Aşama 2 içeriği — şehir ortamı genişletmesi
@@ -225,22 +233,35 @@ scripts/tests/               Otomatik oynanış testi, araç sürüş testi, şe
 documentation/               Asset lisansları, geliştirme günlüğü
 ```
 
-### İstanbul haritası (OpenStreetMap)
-Ana harita artık İstanbul'un Beyoğlu–Galata–Karaköy bölgesidir (≈1,85 × 1,99 km, gerçek ölçek). Sokaklar, binaların
-taban alanları, kıyı çizgisi (Haliç ve Karaköy rıhtımı), parklar, camiler, kiliseler ve Galata Kulesi OpenStreetMap
-verisinden birebir gelir: İstiklal Caddesi, Tarlabaşı Bulvarı, Kemeraltı ve Necatibey caddeleri, Galip Dede, Sıraselviler
-vb. gerçek yerlerindedir. Oyuncu Galata Kulesi'nin yanında başlar.
+### İstanbul haritası (OpenStreetMap + Copernicus DEM)
+Ana harita İstanbul'un iki komşu bölgesidir, ikisi de gerçek ölçekte (≈1,85 × 2 km) ve aynı koordinat merkezinde:
+
+- **Beyoğlu–Galata–Karaköy** (`istanbul_beyoglu`): İstiklal, Tarlabaşı, Kemeraltı, Necatibey, Galip Dede, Sıraselviler…
+  Oyuncu Galata Kulesi'nin yanında başlar.
+- **Eminönü–Sultanahmet** (`istanbul_sultanahmet`): Galata Köprüsü'nün güney yarısı, Yeni Cami, Divanyolu, Ayasofya,
+  Sultanahmet Camii (OSM 3B parçalarıyla: ana kubbe, yarım kubbeler, altı minare), At Meydanı.
+  İki bölge z = 995,17'de birleşir; köprü sınırdan geçer ve sınır duvarı bu kenarda açıktır.
+
+Arazi gerçek: Copernicus GLO-30 yükseklik modelinden 10 m ızgara (Galata ≈48 m, Taksim ≈79 m, Karaköy ≈3 m, deniz 0).
+Sokaklar, kaldırımlar, rıhtım ve binalar yokuşu izler. Binalarda kiremit kırma çatılar, sokak cephelerinde cumba ve
+demir korkuluklu balkonlar, çatı su depoları prosedürel olarak eklenir (veri değil, kural tabanlı).
 
 ```
+# DEM (repoda yok, 20 MB):
+curl -o cop.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N41_00_E028_00_DEM/Copernicus_DSM_COG_10_N41_00_E028_00_DEM.tif
 python3 tools/osm/osm_to_region.py data/osm/beyoglu_overpass.json data/regions/istanbul_beyoglu.json \
-    --bbox 41.0205 28.968 41.0385 28.990 --id istanbul_beyoglu --name "Beyoğlu"
+    --bbox 41.0205 28.968 41.0385 28.990 --id istanbul_beyoglu --name "Beyoğlu" --origin 41.0295 28.979 --dem cop.tif
+python3 tools/osm/osm_to_region.py data/osm/sultanahmet_overpass.json data/regions/istanbul_sultanahmet.json \
+    --bbox 41.0025 28.968 41.0205 28.990 --id istanbul_sultanahmet --name "Eminönü–Sultanahmet" --origin 41.0295 28.979 --dem cop.tif
 ```
-Dönüştürücü (shapely + mapbox_earcut) OSM verisini oyun paketine çevirir: zemin katmanları (asfalt, kaldırım, yaya
-alanı, park) üçgenlenmiş olarak, kaldırım kenarları, rıhtım, bina tabanları + yükseklikleri + türleri, ağaçlar,
-sokak lambaları / duvar lambaları, araç ve oyuncu spawn'ları ve test noktaları. Oyunda `scripts/world/regions/osm_region.gd`
-bunu 200 m'lik karolar hâlinde mesh + çarpışmaya çevirir (≈2 sn); cepheler `osm_facade.gdshader` ile prosedürel.
-Bilinen sınırlar: arazi düz (gerçek yokuşlar yok), kat sayısı etiketi olmayan binalar tahmini 4–7 kat, harita
-çerçevesinin dışı deniz olarak görünür. Harita verisi © OpenStreetMap contributors (ODbL).
+Dönüştürücü (shapely + mapbox_earcut + numpy/scipy/tifffile) OSM verisini oyun paketine çevirir: arazi ızgarası,
+zemin katmanları, kaldırım kenarları, rıhtım, köprü tabliyeleri, bina tabanları + yükseklikleri + türleri, OSM 3B
+bina parçaları (kubbe, soğan kubbe, minare), sokağa bakan cepheler, ağaçlar, lambalar, spawn'lar ve test noktaları.
+Oyunda `scripts/world/regions/osm_region.gd` bunu 200 m'lik karolar hâlinde mesh + çarpışmaya çevirir (bölge başına ≈3–4 sn).
+Bilinen sınırlar: DEM bir yüzey modeli olduğu için zemin yumuşatılarak tahmin edilir; kat etiketi olmayan binalar
+tahmini 4–7 kat; harita çerçevesinin dışı deniz olarak görünür.
+Veri: © OpenStreetMap contributors (ODbL); Copernicus DEM © DLR e.V. / © Airbus Defence and Space GmbH, provided under
+COPERNICUS by the European Union and ESA.
 Port Solano bölgeleri silinmedi; `world.json`'da `enabled: true` ve `start_region` ile geri açılabilir.
 
 ### Dünya ve bölge genişletme
@@ -250,6 +271,7 @@ Birim metredir ve Y yukarıdır.
 | Bölge | Durum | Sınırlar (X / Z, m) |
 |---|---|---|
 | **istanbul_beyoglu – Beyoğlu–Galata–Karaköy (OpenStreetMap, 1:1)** | **Aktif — ana harita** | −923.7…923.7 / −995.2…995.2 |
+| **istanbul_sultanahmet – Eminönü–Sultanahmet (OpenStreetMap, 1:1)** | **Aktif** | −923.7…923.7 / 995.2…2985.5 |
 | downtown_core – Solano Merkez | Kapalı (Port Solano) | −111…111 / −111…111 |
 | commercial_east – Doğu Çarşı | Kapalı (Port Solano) | 111…399 / −111…111 |
 | commercial_east_outer – Doğu Çarşı dış | Planlı | 399…471 / −111…111 |

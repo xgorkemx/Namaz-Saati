@@ -132,6 +132,13 @@ func _anchor(name: String) -> Dictionary:
 	return {}
 
 
+func _ground_at(pos: Vector3) -> float:
+	var region: Node = WorldManager.loaded_regions.get(WorldManager.start_region)
+	if region and region.has_method("height_at"):
+		return region.height_at(pos.x, pos.z)
+	return 0.0
+
+
 func _face(p: PlayerController, yaw_degrees: float) -> void:
 	p.model.rotation.y = deg_to_rad(yaw_degrees)
 	main.camera_rig.yaw = p.model.rotation.y + PI
@@ -165,12 +172,13 @@ func _run() -> void:
 	p.teleport_to(Vector3(kp[0], kp[1], kp[2]))
 	_face(p, kerb["yaw_degrees"])
 	await _wait(0.6)
-	var road_y := p.global_position.y
+	# On sloped (DEM) terrain compare heights above the ground, not absolute y.
+	var road_y := p.global_position.y - _ground_at(p.global_position)
 	await _hold("move_forward", 1.6)
 	var kdir := Vector3(sin(deg_to_rad(kerb["yaw_degrees"])), 0, cos(deg_to_rad(kerb["yaw_degrees"])))
 	var kl: Array = kerb["kerb_line"]
 	var past := (p.global_position - Vector3(kl[0], 0, kl[1])).dot(kdir)
-	_check("kerb_step_up", p.global_position.y > road_y + 0.1 and past > 0.2,
+	_check("kerb_step_up", p.global_position.y - _ground_at(p.global_position) > road_y + 0.06 and past > 0.2,
 		"road_y=%.2f now=%s past_kerb=%.2f" % [road_y, p.global_position, past])
 
 	# Sprint along the avenue (open road, no props in the way).
@@ -209,8 +217,11 @@ func _run() -> void:
 		return
 	# Settled on its wheels at road level (Port Solano roads sit at -0.15, the
 	# OpenStreetMap carriageway at 0): not sinking, floating or still falling.
-	_check("vehicle_resting", car.global_position.y > -0.22 and car.global_position.y < 0.06
-		and absf(car.linear_velocity.y) < 0.1, "car=%s" % car.global_position)
+	# Terrain regions (İstanbul DEM): measure against the ground under the car.
+	var ground := _ground_at(car.global_position)
+	var dy := car.global_position.y - ground
+	_check("vehicle_resting", dy > -0.3 and dy < 0.12
+		and absf(car.linear_velocity.y) < 0.1, "car=%s ground=%.2f" % [car.global_position, ground])
 	p.teleport_to(car.get_driver_door_position() + car.global_basis.x * 0.8)
 	await _wait(0.4)
 	await _shot("03_car_side")

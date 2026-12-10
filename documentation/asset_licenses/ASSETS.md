@@ -99,6 +99,18 @@ skill'leri (`blender-asset-qa` QA betiği, `blender-export-pipelines` GLB dışa
 | Veri | Kaynak | Lisans | Proje yolu |
 |---|---|---|---|
 | Beyoğlu–Galata–Karaköy harita verisi (binalar, yollar, kıyı çizgisi, parklar, ağaç sıraları, yer adları). Kutu: 41.0205–41.0385 K, 28.968–28.990 D. Overpass API ile indirildi (maps.mail.ru aynası). | https://www.openstreetmap.org/ | **ODbL 1.0** — © OpenStreetMap contributors | Ham veri: `data/osm/beyoglu_overpass.json`; dönüştürülmüş bölge paketi: `data/regions/istanbul_beyoglu.json` |
+| Eminönü–Sultanahmet harita verisi (Galata Köprüsü'nün güney yarısı, Yeni Cami, Ayasofya, Sultanahmet Camii ve OSM Simple 3D Buildings parçaları: kubbeler, minareler, yarım kubbeler). Kutu: 41.0025–41.0205 K, 28.968–28.990 D. | https://www.openstreetmap.org/ | **ODbL 1.0** — © OpenStreetMap contributors | Ham veri: `data/osm/sultanahmet_overpass.json`; bölge paketi: `data/regions/istanbul_sultanahmet.json` |
+
+## İstanbul arazisi — Copernicus DEM GLO-30
+
+| Veri | Kaynak | Lisans | Proje yolu |
+|---|---|---|---|
+| 30 m sayısal yükseklik modeli, pafta N41 E028 (`Copernicus_DSM_COG_10_N41_00_E028_00_DEM.tif`) | https://copernicus-dem-30m.s3.amazonaws.com/ (AWS Open Data, ESA) | Copernicus DEM lisansı — ücretsiz, ticari kullanım dahil; atıf zorunlu | Ham GeoTIFF repoda **yok** (20 MB; yukarıdaki adresten indirilir). Dönüştürücü 10 m'lik bir yükseklik ızgarası üretip bölge JSON'una (`terrain`) yazar. |
+
+**Atıf:** "Copernicus DEM © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under
+COPERNICUS by the European Union and ESA; all rights reserved." DEM bir yüzey modelidir (binalar dahil), bu yüzden
+dönüştürücü düşük yüzdelik filtre + Gauss yumuşatması ile zemini tahmin eder; sonuç gerçek eğimleri (Galata ≈48 m,
+Taksim ≈79 m, Karaköy ≈3 m) verir ama sokak ölçeğinde birebir değildir.
 
 **Atıf zorunludur:** "© OpenStreetMap contributors" — https://www.openstreetmap.org/copyright.
 Veri Open Database License (ODbL) 1.0 altındadır; türetilmiş veri tabanı (`istanbul_beyoglu.json`) da ODbL ile
@@ -108,5 +120,7 @@ Dönüştürücü: `tools/osm/osm_to_region.py` (Python, shapely + mapbox_earcut
 (bina hacimleri, cephe deseni, kubbeler, minareler) bu veriden kod ile üretilir; harici 3B model kullanılmaz.
 - Bina yüksekliği OSM `height` / `building:levels` etiketlerinden; etiket yoksa tohumlu 4–7 kat (Beyoğlu'nun tipik
   19. yy apartmanları) varsayılır — bu tahmindir, gerçek ölçüm değildir.
-- Arazi şimdilik düzdür (Beyoğlu'nun gerçek eğimi henüz yok).
+- Arazi Copernicus DEM'den gelir (aşağıdaki bölüm); bina tabanı taban alanının en alçak köşesine oturur.
+- Cumba, balkon, kiremitli kırma çatı ve çatı su depoları gerçek veri değildir: sokağa bakan cephelere ve uygun
+  taban alanlarına tohumlu kurallarla eklenir (`osm_region.gd`, `roof_tiles.gdshader`, `balcony_railing.gdshader`).
 - Cephe: `assets/materials/shaders/osm_facade.gdshader` (orijinal, prosedürel).

@@ -28,12 +28,14 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
+from shapely.strtree import STRtree
 
 # Carriageway widths (m) by highway class.
 CAR = {"motorway": 14, "trunk": 13, "primary": 11.5, "primary_link": 7, "secondary": 9.5, "secondary_link": 6.5,
        "tertiary": 8, "tertiary_link": 6, "residential": 6, "unclassified": 6, "living_street": 5, "service": 4.5}
 WALK = {"pedestrian": 6, "footway": 2.6, "steps": 3, "path": 2, "cycleway": 2.2, "track": 3}
 KERB = 0.12
+GROUND_CELL = 16.0  # ground mesh vertex spacing (m) so it follows the terrain
 
 
 class Proj:
@@ -45,6 +47,59 @@ class Proj:
     def __call__(self, lat, lon):
         # (east, north) in metres; flipped to Z = south only on output.
         return ((lon - self.lon0) * self.kx, (lat - self.lat0) * self.ky)
+
+    def inverse(self, x, y):
+        return (self.lat0 + y / self.ky, self.lon0 + x / self.kx)
+
+
+SEA_LEVEL_LAND = 1.5  # metres: lowest land / quay top above the sea surface (y = 0)
+TERRAIN_STEP = 10.0
+
+
+def terrain_grid(dem_path, proj, x0, y0, x1, y1):
+    """Ground height grid (output coords, X east / Z south) from the
+    Copernicus GLO-30 DEM. GLO-30 is a surface model (roofs included), so the
+    bare ground is estimated with a low-percentile filter (street level between
+    the buildings) and smoothed; the sea is 0 and land starts SEA_LEVEL_LAND
+    above it."""
+    import tifffile
+    from scipy import ndimage
+    dem = tifffile.imread(dem_path).astype(np.float64)
+    rows, cols = dem.shape
+    # Tile N41 E028: row 0 = 42 N, col 0 = 28 E (1 arc-second pixels).
+    lat_top, lon_left = 42.0, 28.0
+    s_lat, n_lat = proj.inverse(0, y0)[0] - 0.01, proj.inverse(0, y1)[0] + 0.01
+    w_lon, e_lon = proj.inverse(x0, 0)[1] - 0.01, proj.inverse(x1, 0)[1] + 0.01
+    r0, r1 = int((lat_top - n_lat) * rows), int((lat_top - s_lat) * rows) + 1
+    c0, c1 = int((w_lon - lon_left) * cols), int((e_lon - lon_left) * cols) + 1
+    crop = np.maximum(dem[r0:r1, c0:c1], 0.0)
+    ground = ndimage.percentile_filter(crop, 12, size=5)
+    ground = ndimage.gaussian_filter(ground, 1.6)
+    nx = int(math.ceil((x1 - x0) / TERRAIN_STEP)) + 1
+    nz = int(math.ceil((y1 - y0) / TERRAIN_STEP)) + 1
+    xs = x0 + np.arange(nx) * TERRAIN_STEP
+    zs = -y1 + np.arange(nz) * TERRAIN_STEP  # output Z = -north, rows go south
+    X, Z = np.meshgrid(xs, zs)
+    lat, lon = proj.inverse(X, -Z)
+    rr = (lat_top - lat) * rows - r0
+    cc = (lon - lon_left) * cols - c0
+    h = ndimage.map_coordinates(ground, [rr.ravel(), cc.ravel()], order=1, mode="nearest").reshape(nz, nx)
+    h = SEA_LEVEL_LAND + h
+    return {"x0": r2(x0), "z0": r2(-y1), "step": TERRAIN_STEP, "nx": nx, "nz": nz,
+            "h": [r2(v) for v in h.ravel()]}, (xs, zs, h)
+
+
+def make_height_fn(grid):
+    xs, zs, h = grid
+
+    def f(x, z):
+        fx = min(max((x - xs[0]) / TERRAIN_STEP, 0.0), len(xs) - 1.001)
+        fz = min(max((z - zs[0]) / TERRAIN_STEP, 0.0), len(zs) - 1.001)
+        i, j = int(fx), int(fz)
+        tx, tz = fx - i, fz - j
+        return float(h[j, i] * (1 - tx) * (1 - tz) + h[j, i + 1] * tx * (1 - tz)
+                     + h[j + 1, i] * (1 - tx) * tz + h[j + 1, i + 1] * tx * tz)
+    return f
 
 
 # Vehicle specs the spawns cycle through (existing res:// resources).
@@ -70,9 +125,32 @@ def polys(g):
     return [p for p in getattr(g, "geoms", []) if isinstance(p, Polygon)]
 
 
-def tri_layer(geom, min_area=0.5):
+def dice(geom, cell):
+    """Cut polygons along a `cell` metre grid (two levels, so huge pavement
+    polygons are not intersected thousands of times), so the ground mesh has
+    vertices every `cell` metres and follows the terrain."""
+    out = []
+    for coarse in (cell * 8, cell):
+        src = out if out else polys(geom)
+        out = []
+        for p in src:
+            minx, miny, maxx, maxy = p.bounds
+            if maxx - minx <= coarse and maxy - miny <= coarse:
+                out.append(p)
+                continue
+            gx = np.arange(math.floor(minx / coarse) * coarse, maxx, coarse)
+            gy = np.arange(math.floor(miny / coarse) * coarse, maxy, coarse)
+            cells = [box(x, y, x + coarse, y + coarse) for x in gx for y in gy]
+            for piece in shapely.intersection(p, np.array(cells, dtype=object)):
+                out += [q for q in polys(piece) if q.area > 0.01]
+    return MultiPolygon(out) if out else Polygon()
+
+
+def tri_layer(geom, min_area=0.5, cell=0.0):
     """Polygon(s) with holes -> {v: [x, z, ...], i: [...]} (Z = south)."""
     verts, idx = [], []
+    if cell > 0:
+        geom = dice(geom, cell)
     for p in polys(geom):
         if p.area < min_area:
             continue
@@ -107,9 +185,11 @@ def main():
     ap.add_argument("--bbox", nargs=4, type=float, required=True, help="south west north east")
     ap.add_argument("--id", required=True)
     ap.add_argument("--name", required=True)
+    ap.add_argument("--origin", nargs=2, type=float, help="lat lon of the shared world origin (default bbox centre)")
+    ap.add_argument("--dem", help="Copernicus GLO-30 DEM GeoTIFF (tile N41 E028) for terrain heights")
     a = ap.parse_args()
     s, w, n, e = a.bbox
-    proj = Proj(0.5 * (s + n), 0.5 * (w + e))
+    proj = Proj(*a.origin) if a.origin else Proj(0.5 * (s + n), 0.5 * (w + e))
     data = json.load(open(a.src, encoding="utf-8"))["elements"]
     nodes = {el["id"]: proj(el["lat"], el["lon"]) for el in data if el["type"] == "node"}
     ways = {el["id"]: el for el in data if el["type"] == "way"}
@@ -150,9 +230,16 @@ def main():
         land = unary_union(land_faces).intersection(frame)
     land = land.buffer(0)
 
+    # --- Terrain -----------------------------------------------------------------
+    terrain, H = None, (lambda x, z: 0.0)
+    if a.dem:
+        terrain, grid = terrain_grid(a.dem, proj, x0, y0, x1, y1)
+        H = make_height_fn(grid)
+
     # --- Roads -----------------------------------------------------------------
     roads_out = []
     car_geoms, walk_geoms = [], []
+    bridge_lines = []
     for wy in ways.values():
         t = wy.get("tags", {})
         hw = t.get("highway")
@@ -178,6 +265,8 @@ def main():
                 pass
         geom = line.buffer(width / 2, cap_style="flat", join_style="round", quad_segs=4)
         (car_geoms if hw in CAR else walk_geoms).append(geom)
+        if t.get("bridge") not in (None, "no") and hw not in ("steps",):
+            bridge_lines.append((line, width, hw, t.get("name", "")))
         clipped = line.intersection(frame)
         for part in getattr(clipped, "geoms", [clipped]):
             if part.is_empty or not isinstance(part, LineString) or part.length < 2:
@@ -189,11 +278,15 @@ def main():
     blds = []
     rel_outer = set()
     for el in data:
-        if el["type"] != "relation" or "building" not in el.get("tags", {}):
+        rt = el.get("tags", {})
+        if el["type"] != "relation" or ("building" not in rt and "building:part" not in rt):
             continue
         for m in el.get("members", []):
             if m["type"] == "way" and m.get("role") == "outer" and m["ref"] in ways:
-                ways[m["ref"]].setdefault("tags", {}).update({k: v for k, v in el["tags"].items() if k != "type"})
+                wt = ways[m["ref"]].setdefault("tags", {})
+                if "building:part" in rt and "building" in wt:
+                    continue  # the outline way stays a building; S3DB parts must not overwrite it
+                wt.update({k: v for k, v in rt.items() if k != "type"})
                 rel_outer.add(m["ref"])
     for wy in ways.values():
         t = wy.get("tags", {})
@@ -256,6 +349,114 @@ def main():
     bld_union = unary_union([Polygon([(b["p"][i], -b["p"][i + 1]) for i in range(0, len(b["p"]), 2)])
                              for b in blds]).buffer(0)
 
+    # --- Building parts (OSM Simple 3D Buildings: domes, minarets, towers) --------
+    def num(v):
+        try:
+            return float(str(v).replace("m", "").strip()) if v not in (None, "") else None
+        except ValueError:
+            return None
+
+    parts = []
+    for wy in ways.values():
+        t = wy.get("tags", {})
+        if t.get("building:part") in (None, "no"):
+            continue
+        cs = coords(wy)
+        if len(cs) < 4:
+            continue
+        p = Polygon(cs).buffer(0)
+        if p.is_empty or p.area < 0.8 or not frame.contains(p.centroid):
+            continue
+        if isinstance(p, MultiPolygon):
+            p = max(p.geoms, key=lambda g: g.area)
+        p = shapely.geometry.polygon.orient(p.simplify(0.05, preserve_topology=True), 1.0)
+        lv = num(t.get("building:levels"))
+        h = num(t.get("height")) or num(t.get("building:height")) or (lv * 3.25 if lv else 6.0)
+        h0 = num(t.get("min_height")) or (num(t.get("building:min_level")) or 0.0) * 3.25
+        minaret = t.get("tower:type") == "minaret" or t.get("building:part") == "minaret"
+        rs = t.get("roof:shape", "pyramidal" if minaret else "flat")
+        rh = num(t.get("roof:height"))
+        if rh is None:
+            rh = {"dome": None, "onion": None, "pyramidal": 6.0 if minaret else 3.0, "hipped": 2.5, "gabled": 2.5}.get(rs, 0.0)
+        colour = (t.get("roof:colour") or t.get("building:colour") or t.get("colour") or "").lower()
+        mat = (t.get("building:material") or t.get("roof:material") or "").lower()
+        parts.append({"p": [c for x, y in list(p.exterior.coords)[:-1] for c in (r2(x), r2(-y))],
+                      "h0": r2(h0), "h": r2(max(h, h0 + 0.5)), "rs": rs, "rh": r2(rh) if rh is not None else -1,
+                      "m": 1 if minaret else 0, "c": colour, "mt": mat})
+    if parts:
+        ppts = np.array([Polygon([(q["p"][i], -q["p"][i + 1]) for i in range(0, len(q["p"]), 2)]).representative_point()
+                         for q in parts], dtype=object)
+        btree0 = STRtree([Polygon([(b["p"][i], -b["p"][i + 1]) for i in range(0, len(b["p"]), 2)]) for b in blds])
+        pairs = btree0.query(ppts, predicate="within")
+        for pi, bi in zip(pairs[0].tolist(), pairs[1].tolist()):
+            blds[bi]["hp"] = 1
+            parts[pi]["pb"] = bi
+        # S3DB data often leaves gaps (a dome hovering above a drum that was
+        # never mapped) or forgets min_height on finials. Close the gaps:
+        # a part resting on nothing drops to the top of what is under it, and
+        # a small finial standing on the ground is lifted onto its dome.
+        ppoly = [Polygon([(q["p"][i], -q["p"][i + 1]) for i in range(0, len(q["p"]), 2)]) for q in parts]
+        ptree = STRtree(ppoly)
+        new_h0 = []
+        for i, q in enumerate(parts):
+            h0 = q["h0"]
+            under = [j for j in ptree.query(ppoly[i].representative_point(), predicate="within").tolist() if j != i]
+            if q["m"] == 0 and h0 > 0.5:
+                tops = [parts[j]["h"] for j in under if parts[j]["h"] <= h0 + 0.5]
+                if tops and max(tops) < h0 - 0.5:
+                    h0 = max(tops)
+                elif not under and "pb" in q:
+                    h0 = 0.0  # body never mapped (türbe domes): walls from the ground
+            elif q["m"] == 0 and h0 < 0.01 and ppoly[i].area < 30 and q["rs"] in ("dome", "onion", "pyramidal", "cone"):
+                tops = [parts[j]["h"] for j in under
+                        if 0.35 * q["h"] < parts[j]["h"] < q["h"] - 0.3 and ppoly[j].area > ppoly[i].area * 2]
+                if tops:
+                    h0 = max(tops)
+            new_h0.append(h0)
+        fixed = sum(1 for q, h0 in zip(parts, new_h0) if abs(q["h0"] - h0) > 0.01)
+        for q, h0 in zip(parts, new_h0):
+            q["h0"] = r2(h0)
+        print(f"  parts: {fixed} floating/grounded parts re-seated")
+
+    # Street-facing walls (cumba / balcony candidates) and roof types.
+    bp_all = [Polygon([(b["p"][i], -b["p"][i + 1]) for i in range(0, len(b["p"]), 2)]) for b in blds]
+    btree_all = STRtree(bp_all)
+    probes, owners = [], []
+    for bi, b in enumerate(blds):
+        pts = b["p"]
+        nn = len(pts) // 2
+        for i in range(nn):
+            ax, ay = pts[i * 2], -pts[i * 2 + 1]
+            bx, by = pts[(i + 1) % nn * 2], -pts[(i + 1) % nn * 2 + 1]
+            L = math.hypot(bx - ax, by - ay)
+            if L < 4.5:
+                continue
+            probes.append(Point((ax + bx) / 2 + (by - ay) / L * 3.0, (ay + by) / 2 - (bx - ax) / L * 3.0))
+            owners.append((bi, i))
+    blocked = set(btree_all.query(np.array(probes, dtype=object), predicate="intersects")[0].tolist()) \
+        if probes else set()
+    for k, (bi, i) in enumerate(owners):
+        if k not in blocked and land.contains(probes[k]):
+            blds[bi].setdefault("f", []).append(i)
+    for bi, b in enumerate(blds):
+        pg = bp_all[bi]
+        if b["k"] not in ("building", "commercial") or b.get("hp"):
+            continue
+        obb = pg.minimum_rotated_rectangle
+        oc = list(obb.exterior.coords)[:4]
+        e1 = (oc[1][0] - oc[0][0], oc[1][1] - oc[0][1])
+        e2 = (oc[2][0] - oc[1][0], oc[2][1] - oc[1][1])
+        l1, l2 = math.hypot(*e1), math.hypot(*e2)
+        if l1 < 0.1 or l2 < 0.1:
+            continue
+        ux, uy = (e1[0] / l1, e1[1] / l1) if l1 >= l2 else (e2[0] / l2, e2[1] / l2)
+        L, W = max(l1, l2), min(l1, l2)
+        fill = pg.area / max(obb.area, 1e-6)
+        if fill >= 0.8 and 30 <= pg.area <= 1100 and W >= 5 and b["s"] % 100 < 62:
+            c = obb.centroid
+            b["r"] = "hip"
+            b["ob"] = [r2(c.x), r2(-c.y), round(ux, 4), round(-uy, 4), r2(L), r2(W)]
+
     # --- Ground layers ---------------------------------------------------------
     car = unary_union(car_geoms).intersection(land).difference(bld_union).buffer(0.05).buffer(-0.05)
     # Drop the sub-decimetre arc vertices of the buffered road joins: the kerb
@@ -310,7 +511,7 @@ def main():
     # --- Street lighting -------------------------------------------------------
     # Pole lamps on the pavement of the wider roads; on narrow streets without
     # a pavement the light hangs on the nearest facade (wall lamp) instead.
-    from shapely.strtree import STRtree
+
     bpolys = [Polygon([(b["p"][i], -b["p"][i + 1]) for i in range(0, len(b["p"]), 2)]) for b in blds]
     btree = STRtree(bpolys)
     pave_in = pavement.buffer(-0.3)
@@ -473,6 +674,24 @@ def main():
         if "boundary" in anchors:
             break
 
+    # --- Bridges (decks over the water; the on-land part is normal road) ---------
+    bridges = []
+    land_in = land.buffer(-3.0)
+    for line, width, hw, name in bridge_lines:
+        over = line.intersection(frame).difference(land_in)
+        for part in getattr(over, "geoms", [over]):
+            if isinstance(part, LineString) and part.length > 4:
+                bridges.append({"k": hw, "w": r2(width), "n": name,
+                                "p": [c for x, y in part.coords for c in (r2(x), r2(-y))]})
+
+    # --- Bake terrain heights into the spawn / anchor positions ---------------
+    def lift(pos, extra=0.0):
+        pos[1] = r2(H(pos[0], pos[2]) + extra)
+    for sp in spawns:
+        lift(sp["position"])
+    for an in anchors.values():
+        lift(an["position"])
+
     out = {
         "id": a.id,
         "name": a.name,
@@ -481,8 +700,11 @@ def main():
         "origin": {"lat": proj.lat0, "lon": proj.lon0},
         "bounds": {"min": [r2(x0), r2(-y1)], "max": [r2(x1), r2(-y0)]},
         "kerb": KERB,
-        "ground": {"pavement": tri_layer(pavement), "asphalt": tri_layer(car), "pedestrian": tri_layer(walk),
-                   "park": tri_layer(park)},
+        "ground": {"pavement": tri_layer(pavement, cell=GROUND_CELL), "asphalt": tri_layer(car, cell=GROUND_CELL),
+                   "pedestrian": tri_layer(walk, cell=GROUND_CELL), "park": tri_layer(park, cell=GROUND_CELL)},
+        "terrain": terrain,
+        "parts": parts,
+        "bridges": bridges,
         "sea": tri_layer(frame.difference(land), 1.0),
         "curbs": rings_of(car),
         "quay": quay,
@@ -491,13 +713,14 @@ def main():
         "trees": trees,
         "lamps": lamps,
         "wall_lights": wall_lights,
-        "player_spawn": {"position": [r2(ps[0]), 0.2, r2(ps[1])], "yaw_degrees": r2(best_yaw)},
+        "player_spawn": {"position": [r2(ps[0]), r2(H(ps[0], ps[1]) + 0.3), r2(ps[1])], "yaw_degrees": r2(best_yaw)},
         "test_anchors": anchors,
         "vehicle_spawns": spawns,
     }
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"lamps={len(lamps) // 3} wall_lights={len(wall_lights) // 3} buildings={len(blds)} roads={len(roads_out)} trees={len(trees) // 2} spawns={len(spawns)} "
+    print(f"parts={len(parts)} bridges={len(bridges)} hip_roofs={sum(1 for b in blds if b.get('r'))} "
+          f"street_walls={sum(len(b.get('f', [])) for b in blds)} lamps={len(lamps) // 3} wall_lights={len(wall_lights) // 3} buildings={len(blds)} roads={len(roads_out)} trees={len(trees) // 2} spawns={len(spawns)} "
           f"land={land.area / 1e6:.2f}km2 sea={frame.difference(land).area / 1e6:.2f}km2 "
           f"asphalt={car.area / 1e3:.0f}k m2 kinds={sorted({b['k'] for b in blds})}")
 

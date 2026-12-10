@@ -20,6 +20,7 @@ var environment: Environment
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var sky_material: ShaderMaterial
+var camera_attributes: CameraAttributesPractical
 ## 0 = full day, 1 = full night (mirrors the `city_night` shader global).
 var night := 0.0
 
@@ -42,7 +43,8 @@ func _ready() -> void:
 	sky_material.shader = load("res://assets/materials/shaders/city_sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = sky_material
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	# 512: sharp enough for mirror-like glass and the calm sea.
+	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 
 	environment = Environment.new()
@@ -73,12 +75,21 @@ func _ready() -> void:
 	environment.fog_density = 0.3
 	environment.fog_aerial_perspective = 0.45
 	environment.fog_sky_affect = 0.2
-	environment.volumetric_fog_density = 0.004
+	environment.volumetric_fog_density = 0.0022
 	environment.volumetric_fog_albedo = Color(0.85, 0.88, 0.92)
-	environment.volumetric_fog_length = 120.0
+	environment.volumetric_fog_length = 160.0
+	# Forward scattering: haze brightens towards the sun and sunlit air
+	# between the buildings shows shadow shafts.
+	environment.volumetric_fog_anisotropy = 0.25
+	environment.volumetric_fog_detail_spread = 1.6
+	# Wide, soft bloom (lamps, sun glints, lit windows at night).
+	environment.glow_normalized = true
+	for lv in 7:
+		environment.set_glow_level(lv, [0.0, 0.25, 0.8, 1.0, 0.75, 0.45, 0.25][lv])
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 1.1
-	environment.adjustment_contrast = 1.07
+	environment.adjustment_saturation = 1.14
+	environment.adjustment_contrast = 1.1
 	# Screen-space reflections (cars, glass, wet-looking asphalt) and indirect
 	# light; GameSettings decides which of these are switched on.
 	environment.ssr_max_steps = 72
@@ -92,12 +103,24 @@ func _ready() -> void:
 	environment.sdfgi_min_cell_size = 0.25
 	environment.sdfgi_use_occlusion = true
 	environment.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
-	environment.sdfgi_bounce_feedback = 0.45
-	environment.sdfgi_energy = 0.9
+	environment.sdfgi_bounce_feedback = 0.6
+	environment.sdfgi_energy = 1.2
 
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	we.environment = environment
+	# Eye adaptation (dark streets vs. open sea) and a faint distant blur;
+	# GameSettings switches them on for the top presets.
+	camera_attributes = CameraAttributesPractical.new()
+	camera_attributes.auto_exposure_enabled = false
+	camera_attributes.auto_exposure_min_sensitivity = 60.0
+	camera_attributes.auto_exposure_max_sensitivity = 220.0
+	camera_attributes.auto_exposure_speed = 0.7
+	camera_attributes.auto_exposure_scale = 0.4
+	camera_attributes.dof_blur_far_distance = 750.0
+	camera_attributes.dof_blur_far_transition = 600.0
+	camera_attributes.dof_blur_amount = 0.05
+	we.camera_attributes = camera_attributes
 	add_child(we)
 
 	moon = DirectionalLight3D.new()
@@ -110,7 +133,7 @@ func _ready() -> void:
 
 	_build_backdrop()
 	_apply_sun()
-	GameSettings.register_environment(environment, sun)
+	GameSettings.register_environment(environment, sun, camera_attributes)
 
 
 func _process(delta: float) -> void:
