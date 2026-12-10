@@ -15,7 +15,8 @@ haritası, markası, müziği veya varlığı kullanılmaz.
   ```bash
   godot --path .                                   # oyunu başlat
   godot --path . --rendering-method mobile         # Mobile renderer
-  godot --path . -- --quality=0                    # 0 Düşük, 1 Orta, 2 Yüksek, 3 Ultra
+  godot --path . -- --quality=0                    # 0 Düşük, 1 Orta, 2 Yüksek, 3 Ultra, 4 Maksimum (kayıtlı ayarları geçersiz kılar)
+  godot --path . -- --safe-graphics                # görüntü bozulduysa: güvenli varsayılanlara (pencereli 1600×900) dön
   ```
 
 ## Kontroller
@@ -51,8 +52,36 @@ Aynı tuşun yayada ve araçta farklı işi var: C yayada çömelir, araçta kam
 değiştirir, araçta motoru açar/kapar; Space yayada zıplar, araçta el frenidir. Her işlev yalnız kendi bağlamında
 çalışır. Duman testi bunu ve aynı bağlamda tuş çakışması olmadığını kontrol eder.
 
-Sistem: **Esc** duraklat · **F5** hızlı kayıt · **F9** hızlı yükle · **F8** grafik kalitesi · **F6** hava (kuru → yağmur → yağmur sonrası) · **F1** kontroller · **F3** hata ayıklama.
+Sistem: **Esc** menü (harita/GPS, grafik, oyun) · **F5** hızlı kayıt · **F9** hızlı yükle · **F8** grafik kalitesi · **F6** hava (kuru → yağmur → yağmur sonrası) · **F1** kontroller · **F3** hata ayıklama.
 Zaman: **T** saati 1 saat ileri al · **N** gün/gece döngüsünü başlat/durdur (varsayılan: 1 oyun günü = 24 dakika).
+
+### ESC menüsü — harita, GPS ve grafik ayarları
+
+**Esc** oyunu duraklatır (oyuncu, araçlar, NPC'ler, silahlar, fizik, gün saati, hava ve ezan durur) ve menüyü açar;
+oyun dünyası arkada bulanık ve karartılmış görünür, HUD gizlenir, fare imleci görünür olur. **Esc** tekrar basınca
+menü kapanır, oyun ve fare kontrolü geri gelir. Sekmeler: **HARİTA** (ilk açılan), **GRAFİK**, **OYUN**
+(devam, hızlı kayıt/yükle, kontroller, çıkış). **Q / E** (gamepad LB / RB) sekme değiştirir.
+
+- **Harita:** OSM bölge verisinden üretilen 1 piksel = 1 m harita (6 karo, Beyoğlu'ndan Beylerbeyi'ne), oyuncunun
+  gerçek konumu ve baktığı yön (araçtayken aracın), polis, hastane, benzinlik, garaj/otopark, mağaza/market, iskele
+  ve önemli yerler (lejanttan açılıp kapanır). Tekerlek: imlecin olduğu yere yakınlaş/uzaklaş · sol tık sürükle: kaydır ·
+  sol tık: hedef (ikonun üstüne tıklamak o yeri hedefler) · sağ tık / Delete: hedefi kaldır · **C**: konumuma dön.
+- **GPS:** Hedef seçilince araç yolları ağı üzerinde (3465 kavşak, 15 Temmuz Şehitler Köprüsü dahil) A* ile en kısa
+  rota çizilir; mesafe ve tahmini süre gösterilir. Menü kapalıyken sol üstte GPS şeridi kalan mesafeyi ve sıradaki
+  dönüşün yönünü gösterir; rota hareket ettikçe yenilenir, hedefe 20 m kala "Hedefe ulaşıldı" denir.
+- **Grafik:** ekran modu (pencereli / kenarlıksız / tam ekran), çözünürlük (pencereli modda), V-Sync, FPS sınırı
+  (30/60/90/120/sınırsız), genel kalite (Düşük/Orta/Yüksek/Ultra/Maksimum, tek ayar değişince "Özel"), doku kalitesi,
+  gölge kalitesi, görüş mesafesi (kamera uzaklığı + LOD + bölge yükleme mesafesi), kenar yumuşatma (FXAA / MSAA / TAA),
+  anizotropik filtre, render ölçeği (%50–100, FSR), ortam ışığı (SSAO/SSIL), efekt kalitesi. Hepsi gerçek
+  Viewport / RenderingServer / DisplayServer / ışık / kamera ayarlarına bağlıdır. **Uygula** ile uygulanır ve
+  `user://settings.cfg` (ConfigFile) dosyasına kaydedilir; oyun her açılışta bunu yükler. **Varsayılanlara dön**
+  güvenli ayarlara döner. Ekran ayarı değişince 15 sn içinde **Koru** denmezse eski ayara otomatik dönülür
+  (onaylanana kadar dosyada eski ayar durur); görüntü tamamen bozulursa `-- --safe-graphics` ile başlatın.
+- Harita verisini yeniden üretmek: `python3 tools/map/build_map.py` (Pillow, shapely; `data/regions/*.json` +
+  `data/osm/*_overpass.json` → `assets/textures/map/*.png` + `data/istanbul/map.json`).
+- Sınırlar: görev sistemi henüz olmadığı için haritada görev noktası yok. Beylerbeyi'nin iç sokakları harita
+  alanı içinde ana yol ağına bağlanmıyor (gerçek bağlantı harita dışında); oraya rota en yakın ulaşılabilir noktaya
+  kadar çizilir, kalan kısım kesikli düz çizgidir. Su ve bayrak gibi shader animasyonları duraklatmada akmaya devam eder.
 
 ## Aşama 1 içeriği
 
@@ -74,7 +103,7 @@ Zaman: **T** saati 1 saat ileri al · **N** gün/gece döngüsünü başlat/durd
   Ek olarak `WorldManager` güvenlik ağı, sınır dışına çıkan veya dünyadan düşen oyuncuyu geri döndürür.
 - **Kayıt sistemi:** JSON tabanlıdır (`user://saves/`). `persist` grubundaki her nesne kendi durumunu kaydeder.
 - **Grafik:** PBR, AgX tonemap, SSAO/SSIL/SSR/glow/hacimsel sis (Forward+), derinlik sisi ve hava perspektifi kullanılır.
-  Beş kalite seviyesi (**F8** ile değişir): Düşük, Orta, Yüksek, Ultra, **Maksimum** (masaüstünde varsayılan).
+  Beş kalite seviyesi (**F8** ile veya ESC → GRAFİK menüsünden değişir, her ayar ayrıca değiştirilebilir): Düşük, Orta, Yüksek, Ultra, **Maksimum** (masaüstünde varsayılan).
   Maksimum: TAA + 4× MSAA, 16× anizotropik filtre, Ultra SSAO/SSIL, 128 adımlı SSR, 500 m güneş gölgesi
   (16K atlas, PCSS yumuşak gölge — duvar dibinde keskin, uzakta yumuşak), 512'lik gökyüzü yansıması, uzak alan
   bulanıklığı, geniş bloom. Binalarda pencere arkasında gerçek derinlikli odalar (interior mapping, kit'in CC0 oda
@@ -358,6 +387,9 @@ godot --path . res://scenes/tests/city_preview.tscn -- --out=/tmp/city
 godot --headless --path . res://scenes/tests/city_qa_test.tscn
 # Boğaz köprüsü sürüş testi (ana sahne; Ortaköy/Beylerbeyi akışı, uç basamak profili, arabayla köprüyü geçme):
 #   godot --path . -- --bridgetest --no-mouse-capture [--shots=DIR] [--reverse]
+# ESC menüsü testi (duraklatma, donma, harita konumu, tıklama → GPS rotası, Q/E, tüm grafik ayarlarının motor
+# durumuna etkisi, settings.cfg kaydet/yükle, ekran ayarı otomatik geri dönüş, varsayılanlar, kapanış):
+#   godot --path . --resolution 1280x720 -- --menutest --no-mouse-capture --quality=2 [--shots=DIR]
 # Bölge birleşimi (x=111'de yol yüzeyi kesintisiz):
 godot --headless --path . res://scenes/tests/region_seam_test.tscn
 # Performans ölçümü (draw call, primitive, bellek):

@@ -1,7 +1,7 @@
 extends Node
 ## Game entry point. Wires the global systems together:
 ## environment → WorldManager (region streaming + bounds) → player → vehicles
-## → camera → HUD. Owns pause / save / load / quality hotkeys.
+## → camera → HUD → pause menu (ESC). Owns pause / save / load / quality hotkeys.
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const CAMERA_SCENE := preload("res://scenes/camera/camera_rig.tscn")
@@ -16,6 +16,7 @@ var world_root: Node3D
 var player: PlayerController
 var camera_rig: ThirdPersonCamera
 var hud: HUD
+var pause_menu: PauseMenu
 var vehicles: Array[VehicleController] = []
 var inventory: WeaponInventory
 var combat: CombatController
@@ -28,6 +29,8 @@ var npcs: Array[NpcCharacter] = []
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	environment = ENVIRONMENT_SCENE.instantiate()
+	# Time of day, weather and the call to prayer stop while the menu is open.
+	environment.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(environment)
 	world_root = Node3D.new()
 	world_root.name = "WorldRoot"
@@ -40,7 +43,6 @@ func _ready() -> void:
 	(environment.get("ezan") as EzanSystem).started.connect(func(p: String) -> void:
 		if p != "":
 			hud.notify("%s ezanı okunuyor" % p))
-	hud.pause_action.connect(_on_pause_action)
 
 	player = PLAYER_SCENE.instantiate()
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -68,7 +70,15 @@ func _ready() -> void:
 	camera_rig.yaw = player.model.rotation.y + PI
 	player.camera = camera_rig
 
+	GameSettings.register_camera(camera_rig.camera)
+
 	_setup_combat()
+
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)
+	pause_menu.bind(player, environment)
+	pause_menu.action.connect(_on_pause_action)
 
 	player.vehicle_entered.connect(_on_vehicle_entered)
 	player.vehicle_exited.connect(_on_vehicle_exited)
@@ -87,6 +97,10 @@ func _ready() -> void:
 		var bt: Node = load("res://scripts/tests/bridge_drive_test.gd").new()
 		bt.name = "BridgeDriveTest"
 		add_child(bt)
+	if GameSettings.has_cli_flag("--menutest"):
+		var mt: Node = load("res://scripts/tests/pause_menu_test.gd").new()
+		mt.name = "PauseMenuTest"
+		add_child(mt)
 	if GameSettings.has_cli_flag("--weapontest"):
 		var wt: Node = load("res://scripts/tests/weapon_system_test.gd").new()
 		wt.name = "WeaponSystemTest"
@@ -244,6 +258,10 @@ func _on_vehicle_exited(_v: Node3D) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		_set_paused(not get_tree().paused)
+		get_viewport().set_input_as_handled()
+	elif get_tree().paused:
+		# Gameplay keys are disabled while the menu is open.
+		return
 	elif event.is_action_pressed("toggle_help"):
 		hud.toggle_help()
 	elif event.is_action_pressed("weapon_wheel") and combat_hud and not player.is_driving():
@@ -276,14 +294,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		var on: bool = not bool(environment.get("cycle_enabled"))
 		environment.set("cycle_enabled", on)
 		hud.notify("Gün döngüsü: %s" % ("açık" if on else "durdu"))
-	elif event is InputEventMouseButton and event.pressed and not get_tree().paused:
+	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## ESC: pauses the tree (world, player, vehicles, NPCs, combat, time of day)
+## and opens the pause menu; the HUDs are hidden while it is open.
 func _set_paused(p: bool) -> void:
+	if not p and pause_menu.graphics.confirm_pending():
+		return # a display change is waiting for "Koru" / "Geri dön"
 	get_tree().paused = p
-	hud.set_paused(p)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if p else Input.MOUSE_MODE_CAPTURED
+	if p:
+		if combat_hud:
+			combat_hud.weapon_wheel.close()
+		pause_menu.open()
+	else:
+		pause_menu.close()
+	hud.visible = not p
+	if combat_hud:
+		combat_hud.visible = not p
+	if p:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif not GameSettings.has_cli_flag("--no-mouse-capture"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Feedback goes to the menu while it is open (the HUD is hidden then).
+func _notify(text: String) -> void:
+	if pause_menu and pause_menu.is_open:
+		pause_menu.show_status(text)
+	else:
+		hud.notify(text)
 
 
 func _on_pause_action(action: String) -> void:
@@ -291,18 +332,23 @@ func _on_pause_action(action: String) -> void:
 		"resume":
 			_set_paused(false)
 		"save":
-			hud.notify("Kaydedildi" if SaveSystem.save_game("quick") else "Kayıt başarısız")
+			_notify("Kaydedildi" if SaveSystem.save_game("quick") else "Kayıt başarısız")
 		"load":
 			if SaveSystem.load_game("quick"):
-				hud.notify("Kayıt yüklendi")
+				_notify("Kayıt yüklendi")
 				if player.is_driving():
 					_on_vehicle_entered(player.current_vehicle)
 				else:
 					_on_vehicle_exited(null)
 			else:
-				hud.notify("Hızlı kayıt bulunamadı")
+				_notify("Hızlı kayıt bulunamadı")
 		"quality":
 			GameSettings.cycle_quality()
 			hud.notify("Grafik kalitesi: %s" % GameSettings.QUALITY_NAMES[GameSettings.quality])
+		"help":
+			_set_paused(false)
+			hud.toggle_help()
+		"arrived":
+			hud.notify("Hedefe ulaşıldı")
 		"quit":
 			get_tree().quit()

@@ -71,6 +71,12 @@ func _bindings() -> Dictionary:
 		"time_cycle_toggle": [_key(KEY_N)],
 		"weather_cycle": [_key(KEY_F6)],
 		"ezan_play": [_key(KEY_F7)],
+		# Pause menu (ESC): only read while the menu is open, so they may share
+		# keys with gameplay actions ("ui_" prefix = menu context).
+		"ui_menu_prev_tab": [_key(KEY_Q), _pad(JOY_BUTTON_LEFT_SHOULDER)],
+		"ui_menu_next_tab": [_key(KEY_E), _pad(JOY_BUTTON_RIGHT_SHOULDER)],
+		"ui_map_center": [_key(KEY_C), _pad(JOY_BUTTON_RIGHT_STICK)],
+		"ui_map_clear_waypoint": [_key(KEY_DELETE), _key(KEY_BACKSPACE), _pad(JOY_BUTTON_Y)],
 	}
 
 

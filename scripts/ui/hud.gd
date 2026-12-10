@@ -1,7 +1,8 @@
 class_name HUD
 extends CanvasLayer
 ## Turkish in-game HUD: region banner, interaction hint, speedometer,
-## notifications, controls help (F1), debug overlay (F3) and pause menu.
+## notifications, controls help (F1) and debug overlay (F3). The ESC menu is
+## PauseMenu (scripts/ui/pause_menu/).
 
 var _region_banner: Label
 var _region_sub: Label
@@ -15,7 +16,6 @@ var _rpm_bar: ProgressBar
 var _health_bar: ProgressBar
 var _help: PanelContainer
 var _debug: Label
-var _pause: Control
 var _vehicle: VehicleController
 var _tween_banner: Tween
 var _tween_toast: Tween
@@ -61,8 +61,6 @@ func _ready() -> void:
 	_debug.position = Vector2(16, 16)
 	_debug.visible = false
 	root.add_child(_debug)
-
-	_build_pause(root)
 
 	var hint_small := _label(14, Color(1, 1, 1, 0.55))
 	hint_small.text = "F1: Kontroller"
@@ -170,40 +168,10 @@ ARAÇ
   R ........................ Motoru çalıştır / durdur
   Q ........................ Korna
 SİSTEM
-  Esc: Duraklat   F5: Hızlı kayıt   F9: Hızlı yükle
+  Esc: Menü (harita, GPS, grafik)   F5: Hızlı kayıt   F9: Hızlı yükle
   F8: Grafik kalitesi   F6: Hava (kuru/yağmur/ıslak)   F7: Ezan   F3: Hata ayıklama   F1: Bu panel
   T: Saati 1 saat ilerlet   N: Gün döngüsünü başlat/durdur"""
 	_help.add_child(l)
-
-
-func _build_pause(root: Control) -> void:
-	_pause = ColorRect.new()
-	(_pause as ColorRect).color = Color(0, 0, 0, 0.55)
-	_pause.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_pause.visible = false
-	root.add_child(_pause)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-160, -120)
-	box.custom_minimum_size = Vector2(320, 0)
-	box.add_theme_constant_override("separation", 10)
-	_pause.add_child(box)
-	var title := _label(36, Color.WHITE)
-	title.text = "DURAKLATILDI"
-	box.add_child(title)
-	for item in [["Devam et", "resume"], ["Hızlı kayıt (F5)", "save"], ["Hızlı yükle (F9)", "load"], ["Grafik kalitesi (F8)", "quality"], ["Çıkış", "quit"]]:
-		var b := Button.new()
-		b.text = item[0]
-		b.custom_minimum_size = Vector2(320, 42)
-		b.pressed.connect(_on_pause_button.bind(item[1]))
-		box.add_child(b)
-
-
-signal pause_action(action: String)
-
-
-func _on_pause_button(action: String) -> void:
-	pause_action.emit(action)
 
 
 # --- Public API -------------------------------------------------------------
@@ -244,10 +212,6 @@ func toggle_help() -> void:
 
 func toggle_debug() -> void:
 	_debug.visible = not _debug.visible
-
-
-func set_paused(p: bool) -> void:
-	_pause.visible = p
 
 
 func _process(_delta: float) -> void:
