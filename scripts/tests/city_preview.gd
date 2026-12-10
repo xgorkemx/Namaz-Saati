@@ -4,6 +4,7 @@ extends Node3D
 ## Usage: godot --path . res://scenes/tests/city_preview.tscn -- --out=/abs/dir
 ##   [--region=istanbul_beyoglu|downtown_core] (default: the world's start region)
 ##   [--only=avenue,crossing] [--time=21.5] [--east] (downtown: also build commercial_east)
+##   [--cam=name:x,y,z:tx,ty,tz] extra camera (repeatable), heights above ground
 
 ## Istanbul (Beyoğlu–Galata–Karaköy, OpenStreetMap) cameras.
 const ISTANBUL_SHOTS := [
@@ -72,6 +73,7 @@ func _ready() -> void:
 	var time := -1.0
 	var east := false
 	var also: PackedStringArray = []
+	var extra_shots: Array = []
 	var region_id := WorldManager.start_region
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -88,6 +90,13 @@ func _ready() -> void:
 			_settle = maxi(1, int(a.get_slice("=", 1)))
 		elif a.begins_with("--also="):
 			also = a.get_slice("=", 1).split(",")
+		elif a.begins_with("--cam="):
+			# --cam=name:x,y,z:tx,ty,tz  (heights are above the ground)
+			var c := a.get_slice("=", 1).split(":")
+			if c.size() == 3:
+				var f := c[1].split_floats(",")
+				var t := c[2].split_floats(",")
+				extra_shots.append([c[0], Vector3(f[0], f[1], f[2]), Vector3(t[0], t[1], t[2])])
 		elif a.begins_with("--slowmo="):
 			# Software rendering runs at ~1 fps: slow the simulation so
 			# short-lived effects (rain splashes) are captured as in real time.
@@ -102,6 +111,7 @@ func _ready() -> void:
 	for s in shot_list:
 		if only.is_empty() or only.has(s[0]):
 			SHOTS.append(s)
+	SHOTS.append_array(extra_shots)
 	var env: Node3D = preload("res://scenes/environment/environment.tscn").instantiate()
 	add_child(env)
 	if time >= 0.0:

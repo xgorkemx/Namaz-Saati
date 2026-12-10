@@ -22,7 +22,7 @@ func _bindings() -> Dictionary:
 		"move_left": [_key(KEY_A), _key(KEY_LEFT), _axis(JOY_AXIS_LEFT_X, -1.0)],
 		"move_right": [_key(KEY_D), _key(KEY_RIGHT), _axis(JOY_AXIS_LEFT_X, 1.0)],
 		"sprint": [_key(KEY_SHIFT), _pad(JOY_BUTTON_A)],
-		"walk": [_key(KEY_ALT), _pad(JOY_BUTTON_LEFT_STICK)],
+		"jog": [_key(KEY_ALT), _pad(JOY_BUTTON_LEFT_STICK)],
 		"jump": [_key(KEY_SPACE), _pad(JOY_BUTTON_X)],
 		"crouch": [_key(KEY_C), _key(KEY_CTRL), _pad(JOY_BUTTON_B)],
 		"attack": [_mouse(MOUSE_BUTTON_LEFT), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)],

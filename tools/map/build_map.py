@@ -69,9 +69,10 @@ def render_region(reg, out_png):
 
     tris(d["sea"], COL["sea"])
     g = d["ground"]
-    for layer in ("park", "pavement", "pedestrian", "asphalt"):
+    # Lane paint is cut out of the asphalt mesh, so it is filled as road here.
+    for layer in ("park", "pavement", "pedestrian", "asphalt", "marking"):
         if layer in g:
-            tris(g[layer], COL[layer])
+            tris(g[layer], COL["asphalt" if layer == "marking" else layer])
     for q in d.get("quay", []):
         pts = [P(q[k], q[k + 1]) for k in range(0, len(q) - 1, 2)]
         if len(pts) > 1:

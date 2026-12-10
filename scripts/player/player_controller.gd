@@ -20,7 +20,7 @@ const HINT_EXIT := "F — Araçtan İn"
 enum State { ON_FOOT, ENTERING_VEHICLE, DRIVING, EXITING_VEHICLE }
 
 @export_group("Speeds (m/s)")
-@export var walk_speed := 1.6
+@export var walk_speed := 1.9
 @export var jog_speed := 4.2
 @export var sprint_speed := 6.8
 @export var crouch_speed := 1.4
@@ -112,13 +112,14 @@ func _on_foot(delta: float) -> void:
 		wish = wish.normalized()
 
 	var strafing: bool = combat != null and combat.wants_strafe()
-	var target_speed := jog_speed
+	# Walking is the default; Shift runs, Alt jogs.
+	var target_speed := walk_speed
 	if crouching:
 		target_speed = crouch_speed
 	elif Input.is_action_pressed("sprint") and not (combat != null and combat.blocks_sprint()):
 		target_speed = sprint_speed
-	elif Input.is_action_pressed("walk"):
-		target_speed = walk_speed
+	elif Input.is_action_pressed("jog"):
+		target_speed = jog_speed
 	if animator.is_attacking():
 		target_speed = minf(target_speed, walk_speed)
 	if combat != null and combat.is_armed():

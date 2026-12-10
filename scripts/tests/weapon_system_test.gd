@@ -18,6 +18,7 @@ var cam: ThirdPersonCamera
 var failures := 0
 var shots_dir := ""
 var _fired := 0
+var _pitch_peak := 0.0
 var _hits: Array = []
 var _max_jump := 0.0
 var _track_jump := false
@@ -92,11 +93,30 @@ func _aim_at(target: Vector3) -> void:
 		await _frames(2)
 
 
+## Fires exactly one round whatever the frame rate: the trigger is held until
+## the shot is counted, so a slow frame cannot let an automatic weapon fire
+## twice. The highest camera pitch seen meanwhile is kept for the recoil check.
 func _fire_one() -> void:
+	var fired0 := _fired
+	_pitch_peak = cam.pitch
 	c.input_fire = true
 	await get_tree().physics_frame
-	# process_frame is emitted *before* the nodes' _process: hold the trigger
-	# through two of them so CombatController._process sees it at least once.
+	for i in 12:
+		await get_tree().process_frame
+		_pitch_peak = maxf(_pitch_peak, cam.pitch)
+		if _fired > fired0:
+			break
+	c.input_fire = false
+	for i in 2:
+		await get_tree().process_frame
+		_pitch_peak = maxf(_pitch_peak, cam.pitch)
+
+
+## A short trigger press that does not wait for a shot (used where no shot
+## is expected, e.g. during a reload).
+func _tap_fire() -> void:
+	c.input_fire = true
+	await get_tree().physics_frame
 	await _frames(2)
 	c.input_fire = false
 	await _frames(1)
@@ -172,9 +192,7 @@ func _run() -> void:
 	var fired0 := _fired
 	var pitch0 := cam.pitch
 	await _fire_one()
-	var pitch_peak := cam.pitch
-	await _frames(2)
-	pitch_peak = maxf(pitch_peak, cam.pitch)
+	var pitch_peak := _pitch_peak
 	_check("4_firing", c.inventory.mag(id) == mag0 - 1 and _fired == fired0 + 1,
 		"mag %d -> %d" % [mag0, c.inventory.mag(id)])
 	await _shot("03_fire_pistol")
@@ -193,7 +211,7 @@ func _run() -> void:
 	c.request_reload()
 	await _frames(2)
 	var reloading := c.state == "reloading"
-	await _fire_one()
+	await _tap_fire()
 	var no_fire_during_reload := c.inventory.mag(id) == before_mag
 	var done := await _until(func() -> bool: return c.state != "reloading", r.data.reload_time + 2.0)
 	var full := c.inventory.mag(id) == r.data.magazine_size

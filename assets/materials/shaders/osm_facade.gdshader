@@ -8,7 +8,7 @@ shader_type spatial;
 //   CUSTOM0 = (building height m, kind, shop ground floor 0/1, wall index)
 // kind: 0 apartment, 1 commercial, 2 utility, 3 mosque, 4 church, 5 tower, 6 monument (S3DB part)
 //
-// Draws storeys of windows, a shop ground floor with sign band, cornice and
+// Draws storeys of windows, a shop ground floor, cornice and
 // string courses, ashlar for stone buildings, grime near the ground.
 //
 // Depth without extra geometry:
@@ -33,8 +33,6 @@ uniform vec3 lamp_color : source_color = vec3(1.0, 0.78, 0.5);
 uniform sampler2D room_a : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D room_b : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D room_c : source_color, filter_linear_mipmap, repeat_disable;
-// Shop sign boards: 4 x 16 atlas of 512x128 boards (tools/signs/make_shop_signs.py).
-uniform sampler2D sign_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // Room box depth in half-widths, matching the kit's one-point renders.
 uniform float room_depth = 0.72;
 uniform float window_recess = 0.18;
@@ -192,6 +190,18 @@ void fragment() {
 		rough = 0.78;
 	}
 
+	if (v < 0.0 && !stone) {
+		// Below the ground floor (downhill side of a sloping street): a
+		// rusticated stone base down to the pavement.
+		float row = floor(v / 0.45);
+		float bx = fract((u + mod(row, 2.0) * 0.45) / 0.9);
+		float by = fract(v / 0.45);
+		float joint = max(1.0 - band(by, 0.05, 0.95, 0.012), 1.0 - band(bx, 0.03, 0.97, 0.008));
+		vec3 base_col = mix(plaster, vec3(0.52, 0.5, 0.47), 0.7) * 0.8;
+		alb = base_col * (0.9 + 0.12 * hash12(vec2(row, floor((u + mod(row, 2.0) * 0.45) / 0.9)) + seed)) * (1.0 - 0.3 * joint);
+		rough = 0.82;
+	}
+
 	float aa = max(fwidth(u), fwidth(v)) * 1.2 + 0.004;
 
 	// Bays: whole number of bays along this wall, centred.
@@ -306,25 +316,11 @@ void fragment() {
 	}
 
 	// Ground floor.
-	if (v <= ground_top && kind <= 1 && bays >= 1.0) {
+	if (v >= 0.0 && v <= ground_top && kind <= 1 && bays >= 1.0) {
 		vec2 cell = vec2(bay, -1.0) + seed * 57.0;
 		float h1 = hash12(cell);
 		if (shop) {
 			float glass = band(fu, 0.07, 0.93, aa / bw) * band(v, 0.18, 2.75, aa);
-			// Named shop board (Turkish shop signs) over the shop front.
-			float sign_band = band(v, 2.95, 3.6, aa) * band(fu, 0.03, 0.97, aa / bw);
-			float sidx = floor(hash12(cell + 4.0) * 64.0);
-			vec2 tile = vec2(mod(sidx, 4.0), floor(sidx / 4.0));
-			vec2 sl = vec2((fu - 0.03) / 0.94, (3.6 - v) / 0.65);
-			// Wall u runs left-to-right or right-to-left depending on the
-			// footprint winding: read the text the right way round.
-			float mirror = dot(Tv, cross(-Nv, Bv)) < 0.0 ? -1.0 : 1.0;
-			sl.x = mirror < 0.0 ? 1.0 - sl.x : sl.x;
-			vec2 suv_s = (tile + clamp(sl, vec2(0.004, 0.01), vec2(0.996, 0.99))) / vec2(4.0, 16.0);
-			// Gradients from the continuous wall coordinates (fract() jumps at bay edges).
-			vec2 sdx = dFdx(vec2(mirror * u / (bw * 0.94), -v / 0.65)) / vec2(4.0, 16.0);
-			vec2 sdy = dFdy(vec2(mirror * u / (bw * 0.94), -v / 0.65)) / vec2(4.0, 16.0);
-			vec3 sign_col = textureGrad(sign_atlas, suv_s, sdx, sdy).rgb;
 			// Shop interior seen through the window.
 			vec2 suv = room_uv(vec2((fu - 0.07) / 0.86, (v - 0.18) / 2.57), tray, bw * 0.86, 2.57);
 			vec3 shop_room = hash12(cell + 5.0) < 0.5 ? textureLod(room_a, suv, room_lod).rgb : textureLod(room_b, suv, room_lod).rgb;
@@ -332,12 +328,8 @@ void fragment() {
 			vec3 inside = shop_room * (0.3 + open * mix(0.25, 1.1, city_night)) * vec3(1.0, 0.92, 0.82);
 			alb = mix(alb, vec3(0.08, 0.08, 0.085), band(fu, 0.04, 0.96, aa / bw) * band(v, 0.0, 2.85, aa) - glass);
 			alb = mix(alb, vec3(0.015, 0.017, 0.02), glass);
-			alb = mix(alb, sign_col, sign_band);
 			rough = mix(rough, 0.04, glass);
-			rough = mix(rough, 0.32, sign_band);
 			emit += inside * glass * (1.0 - fres);
-			// Most boards are light boxes, lit from dusk.
-			emit += sign_col * sign_band * city_night * 1.1 * step(0.2, h1);
 		} else {
 			float door = step(0.82, h1) * band(fu, 0.3, 0.7, aa / bw) * band(v, 0.0, 2.6, aa);
 			float win = (1.0 - step(0.82, h1)) * band(fu, 0.28, 0.72, aa / bw) * band(v, 1.0, 2.6, aa);

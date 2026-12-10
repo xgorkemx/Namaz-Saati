@@ -143,8 +143,8 @@ func _build_help(root: Control) -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.text = """YAYA
   W A S D / Sol çubuk ...... Hareket
-  Shift / A ................ Koş (sprint)
-  Alt ...................... Yürü
+  Shift / A ................ Koş (basılı tut; bırakınca yürür)
+  Alt ...................... Hafif koşu
   Space / X ................ Zıpla
   C / Ctrl / B ............. Çömel
   Sol tık / RT ............. Ateş (silahsızken yumruk)

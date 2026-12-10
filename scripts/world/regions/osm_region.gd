@@ -209,8 +209,14 @@ func _build_ground() -> void:
 	var pedestrian: ShaderMaterial = MaterialLibrary.wet_ground("concrete_plaza", 0.7, 0.4).duplicate()
 	pedestrian.set_shader_parameter("uv_scale", 0.55)
 	pedestrian.set_shader_parameter("tint", Color(0.9, 0.84, 0.76))
+	# Road paint (lane lines, zebra crossings): cut out of the asphalt layer by
+	# the converter, so it lies exactly in the road surface.
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.86, 0.86, 0.82)
+	paint.roughness = 0.62
 	var layers := [
 		["asphalt", 0.0, MaterialLibrary.wet_ground("asphalt", 1.0, 0.55)],
+		["marking", 0.0, paint],
 		["pavement", kerb, MaterialLibrary.wet_ground("concrete_plaza", 0.6, 0.4)],
 		["pedestrian", kerb + 0.006, pedestrian],
 		["park", kerb + 0.012, MaterialLibrary.get_material("grass")],
@@ -552,7 +558,17 @@ func _build_buildings() -> void:
 			var hh := _h2(pts[i])
 			hmin = minf(hmin, hh)
 			hmax = maxf(hmax, hh)
-		var base := hmin
+		# Ground floor level: the highest ground along the street-facing walls
+		# (or of the whole footprint), so the pavement of a sloping street never
+		# cuts into the shop fronts and windows. Below it the walls continue
+		# down to the terrain as a stone base (osm_facade.gdshader, v < 0).
+		var base := -INF
+		for e: Variant in bd.get("f", []):
+			var ei := int(e)
+			if ei >= 0 and ei < n:
+				base = maxf(base, maxf(_h2(pts[ei]), _h2(pts[(ei + 1) % n])))
+		if base == -INF:
+			base = hmax
 		_building_base[bi] = base
 		if bd.get("hp", 0):
 			continue # drawn from its OSM 3D parts
@@ -583,9 +599,7 @@ func _build_buildings() -> void:
 			"utility":
 				tint = Color(0.62, 0.62, 0.6)
 		tint = tint.lerp(Color(0.5, 0.5, 0.5), fmod(seed * 7.3, 1.0) * 0.18)
-		# Flat eave level: the lowest corner gets the full height, the uphill
-		# side a little less (hillside buildings in Beyoğlu do the same).
-		var eave := base + body + 0.6 * (hmax - hmin)
+		var eave := maxf(base, hmax - 2.0) + body
 		var hip: bool = bd.get("r", "") == "hip"
 		var parapet := 0.0 if hip or kind == "galata_tower" or kind == "mosque" else 0.9
 		var f := Facade.new()
@@ -1837,7 +1851,6 @@ func _flush_tiles() -> void:
 	facade.set_shader_parameter("room_a", load(KitLibrary.CITY_KIT + "T_lit_interior_1.png"))
 	facade.set_shader_parameter("room_b", load(KitLibrary.CITY_KIT + "T_lit_interior_2.png"))
 	facade.set_shader_parameter("room_c", load(KitLibrary.CITY_KIT + "T_dark_interior.png"))
-	facade.set_shader_parameter("sign_atlas", load("res://assets/textures/signs/shop_signs_tr.png"))
 	var roof_mat := StandardMaterial3D.new()
 	roof_mat.vertex_color_use_as_albedo = true
 	roof_mat.roughness = 0.86

@@ -30,9 +30,18 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 from shapely.strtree import STRtree
 
-# Carriageway widths (m) by highway class.
-CAR = {"motorway": 14, "trunk": 13, "primary": 11.5, "primary_link": 7, "secondary": 9.5, "secondary_link": 6.5,
-       "tertiary": 8, "tertiary_link": 6, "residential": 6, "unclassified": 6, "living_street": 5, "service": 4.5}
+# Drivable city: every car road is at least two comfortable lanes wide and
+# the buildings are cut back from it (carriageway + SIDEWALK each side), so
+# the real street network can be driven. Per highway class:
+#   (min width two-way, lanes two-way, min width one-way, lanes one-way, lane width)
+CAR = {"motorway": (15.5, 4, 15.5, 4, 3.6), "trunk": (15.0, 4, 11.4, 3, 3.6), "primary": (14.6, 4, 11.1, 3, 3.5),
+       "primary_link": (7.4, 2, 7.4, 2, 3.4), "secondary": (9.0, 2, 7.4, 2, 3.4), "secondary_link": (7.4, 2, 7.4, 2, 3.4),
+       "tertiary": (8.0, 2, 7.4, 2, 3.4), "tertiary_link": (7.0, 2, 7.0, 2, 3.2), "residential": (7.0, 2, 7.0, 2, 3.2),
+       "unclassified": (7.0, 2, 7.0, 2, 3.2), "living_street": (6.5, 2, 6.5, 2, 3.0), "service": (6.0, 1, 6.0, 1, 3.0)}
+SIDEWALK = 2.2          # pavement kept clear between the carriageway and the buildings
+EDGE_LINED = ("motorway", "trunk", "primary", "primary_link")
+LINE_W = 0.15           # painted line width (m)
+DASH, GAP = 3.0, 5.0    # lane divider dashes
 WALK = {"pedestrian": 6, "footway": 2.6, "steps": 3, "path": 2, "cycleway": 2.2, "track": 3}
 KERB = 0.12
 GROUND_CELL = 16.0  # ground mesh vertex spacing (m) so it follows the terrain
@@ -247,6 +256,90 @@ def tri_layer(geom, min_area=0.5, cell=0.0):
     return {"v": verts, "i": idx}
 
 
+def lane_markings(car_lines, car):
+    """Painted road lines as polygons (cut out of the asphalt layer, so they
+    lie exactly in the road surface): lane dividers (dashed), the centre line
+    of two-way roads (double solid from four lanes), edge lines on the big
+    roads and zebra crossings where a wider road reaches a junction. Lines
+    stop short of junctions (the area of any other road)."""
+    groups = {}
+    for ln, wd, lanes, oneway, hw in car_lines:
+        groups.setdefault((wd, lanes, oneway, hw in EDGE_LINED), []).append(ln)
+    merged = []  # (line, width, lanes, oneway, edge)
+    for (wd, lanes, oneway, edge), lns in groups.items():
+        m = linemerge(lns) if len(lns) > 1 else lns[0]
+        for g in getattr(m, "geoms", [m]):
+            if g.length > 6:
+                merged.append((g, wd, lanes, oneway, edge))
+    if not merged:
+        return Polygon()
+    areas = [g.buffer(wd / 2 + 1.0, cap_style="flat") for g, wd, _l, _o, _e in merged]
+    tree = STRtree(areas)
+    paint = []
+
+    def pieces(geom, min_len):
+        return [p for p in getattr(geom, "geoms", [geom]) if isinstance(p, LineString) and p.length >= min_len]
+
+    def stroke(ln, width=LINE_W):
+        paint.append(ln.buffer(width / 2, cap_style="flat", join_style="mitre", mitre_limit=2.0))
+
+    for i, (g, wd, lanes, oneway, edge) in enumerate(merged):
+        others = [areas[j] for j in tree.query(g.buffer(wd)) if j != i]
+        block = unary_union(others) if others else None
+        lane_w = (wd - 0.8) / max(lanes, 1)
+        offsets = []  # (offset from the centre line, style)
+        for k in range(1, lanes):
+            off = -wd / 2 + 0.4 + k * lane_w
+            centre = not oneway and lanes % 2 == 0 and k == lanes // 2
+            if centre and lanes >= 4:
+                offsets += [(off - 0.16, "solid"), (off + 0.16, "solid")]
+            else:
+                offsets.append((off, "dash"))
+        if edge:
+            offsets += [(-wd / 2 + 0.3, "solid"), (wd / 2 - 0.3, "solid")]
+        for off, style in offsets:
+            try:
+                ol = g if abs(off) < 1e-6 else g.offset_curve(off, join_style="mitre")
+            except Exception:
+                continue
+            if ol.is_empty:
+                continue
+            if block is not None:
+                ol = ol.difference(block)
+            for part in pieces(ol, 4.0):
+                if style == "solid":
+                    stroke(part)
+                else:
+                    d = GAP / 2
+                    while d + DASH <= part.length:
+                        stroke(shapely.ops.substring(part, d, d + DASH))
+                        d += DASH + GAP
+        # Zebra crossing where a two-lane-or-wider through road is cut by a junction.
+        if block is not None and wd >= 8.0:
+            for part in pieces(g.difference(block), 30.0):
+                for end, inner in ((0.0, 2.2), (part.length, part.length - 2.2)):
+                    a_pt = part.interpolate(end)
+                    if a_pt.distance(g.boundary) < 0.5:
+                        continue  # a real end of the road, not a junction
+                    c_pt = part.interpolate(inner)
+                    dx, dy = c_pt.x - a_pt.x, c_pt.y - a_pt.y
+                    L = math.hypot(dx, dy) or 1.0
+                    dx, dy = dx / L, dy / L
+                    nx, ny = -dy, dx
+                    k = -wd / 2 + 0.8
+                    while k <= wd / 2 - 0.8:
+                        cx, cy = a_pt.x + dx * 2.0 + nx * k, a_pt.y + dy * 2.0 + ny * k
+                        paint.append(Polygon([(cx - dx * 1.5 - nx * 0.25, cy - dy * 1.5 - ny * 0.25),
+                                              (cx + dx * 1.5 - nx * 0.25, cy + dy * 1.5 - ny * 0.25),
+                                              (cx + dx * 1.5 + nx * 0.25, cy + dy * 1.5 + ny * 0.25),
+                                              (cx - dx * 1.5 + nx * 0.25, cy - dy * 1.5 + ny * 0.25)]))
+                        k += 1.0
+    if not paint:
+        return Polygon()
+    out = unary_union(paint).intersection(car.buffer(-0.12))
+    return MultiPolygon([p for p in polys(out) if p.area > 0.05])
+
+
 def rings_of(geom, min_len=1.0):
     out = []
     for p in polys(geom):
@@ -328,6 +421,7 @@ def main():
     # --- Roads -----------------------------------------------------------------
     roads_out = []
     car_geoms, walk_geoms = [], []
+    car_lines = []  # (centre line, width, lanes, one-way, class)
     bridge_lines = []
     suspension = []
     for wy in ways.values():
@@ -348,18 +442,26 @@ def main():
                                "lanes": t.get("lanes", ""),
                                "points": [[r2(x), r2(-y)] for x, y in line.coords]})
             continue
-        width = CAR.get(hw) or WALK.get(hw)
-        try:
-            lanes = int(t.get("lanes", "0"))
-        except ValueError:
-            lanes = 0
-        if hw in CAR and lanes:
-            width = max(width, lanes * 3.2)
-        if t.get("width"):
+        oneway = t.get("oneway") == "yes" or hw == "motorway" or t.get("junction") == "roundabout"
+        lanes = 0
+        if hw in CAR:
+            w2, n2, w1, n1, lane_w = CAR[hw]
+            width, lanes = (w1, n1) if oneway else (w2, n2)
             try:
-                width = float(t["width"].split()[0])
+                tagged = int(t.get("lanes", "0"))
             except ValueError:
-                pass
+                tagged = 0
+            if tagged > lanes and tagged <= 8:
+                lanes = tagged
+                width = max(width, tagged * lane_w + 0.8)
+            car_lines.append((line, width, lanes, oneway, hw))
+        else:
+            width = WALK[hw]
+            if t.get("width"):
+                try:
+                    width = float(t["width"].split()[0])
+                except ValueError:
+                    pass
         geom = line.buffer(width / 2, cap_style="flat", join_style="round", quad_segs=4)
         (car_geoms if hw in CAR else walk_geoms).append(geom)
         if t.get("bridge") not in (None, "no") and hw not in ("steps",):
@@ -368,10 +470,23 @@ def main():
         for part in getattr(clipped, "geoms", [clipped]):
             if part.is_empty or not isinstance(part, LineString) or part.length < 2:
                 continue
-            roads_out.append({"k": hw, "w": r2(width), "n": t.get("name", ""), "ow": t.get("oneway") == "yes",
+            roads_out.append({"k": hw, "w": r2(width), "n": t.get("name", ""), "ow": oneway, "l": lanes,
                               "p": [c for x, y in part.simplify(0.3).coords for c in (r2(x), r2(-y))]})
 
     # --- Buildings -----------------------------------------------------------
+    # Corridor every ordinary building is cut back from: carriageway + pavement.
+    road_clear = unary_union([ln.buffer(wd / 2 + SIDEWALK, cap_style="flat", join_style="round", quad_segs=3)
+                              for ln, wd, _n, _o, _h in car_lines]) if car_lines else Polygon()
+    shapely.prepare(road_clear)
+    # Buildings modelled with OSM 3D parts (domes, towers ...) keep their outline.
+    part_polys = []
+    for wy in ways.values():
+        if wy.get("tags", {}).get("building:part") not in (None, "no"):
+            cs = coords(wy)
+            if len(cs) >= 4:
+                part_polys.append(Polygon(cs).buffer(0))
+    parts_area = unary_union(part_polys) if part_polys else Polygon()
+    clipped_n = dropped_n = 0
     blds = []
     rel_outer = set()
     for el in data:
@@ -440,6 +555,23 @@ def main():
             h = levels * 3.25 + 1.0
         if kind == "galata_tower":
             h = max(h, 51.6)  # body; the cone roof is added on top
+        if kind in ("building", "commercial", "utility") and road_clear.intersects(p) \
+                and (parts_area.is_empty or p.intersection(parts_area).area < 0.2 * p.area):
+            # Cut back from the widened road; drop slivers and thin leftovers.
+            q = p.difference(road_clear).buffer(-1.3, join_style="mitre").buffer(1.3, join_style="mitre")
+            q = max(polys(q), key=lambda g: g.area, default=None)
+            if q is not None:
+                q = q.simplify(0.25, preserve_topology=True)
+                mr = q.minimum_rotated_rectangle
+                mc = list(mr.exterior.coords) if isinstance(mr, Polygon) else []
+                thin = min(math.dist(mc[0], mc[1]), math.dist(mc[1], mc[2])) if len(mc) >= 4 else 0.0
+            if q is None or q.area < 35 or thin < 4.5:
+                dropped_n += 1
+                continue
+            if len(q.interiors):
+                q = Polygon(q.exterior)
+            p = shapely.geometry.polygon.orient(q, 1.0)
+            clipped_n += 1
         blds.append({"p": [c for x, y in list(p.exterior.coords)[:-1] for c in (r2(x), r2(-y))], "h": r2(h),
                      "k": kind, "s": rnd % 997, "n": name})
 
@@ -559,6 +691,9 @@ def main():
     # Drop the sub-decimetre arc vertices of the buffered road joins: the kerb
     # and ground meshes are built from these rings at runtime.
     car = car.simplify(0.18, preserve_topology=True).buffer(0)
+    marks = lane_markings(car_lines, car)
+    print(f"  buildings cut back {clipped_n}, removed {dropped_n}; lane paint {marks.area:.0f} m2 "
+          f"in {len(polys(marks))} pieces")
     walk = unary_union(walk_geoms).intersection(land).difference(car).difference(bld_union) \
         .simplify(0.18, preserve_topology=True).buffer(0)
     green = []
@@ -797,7 +932,9 @@ def main():
         "origin": {"lat": proj.lat0, "lon": proj.lon0},
         "bounds": {"min": [r2(x0), r2(-y1)], "max": [r2(x1), r2(-y0)]},
         "kerb": KERB,
-        "ground": {"pavement": tri_layer(pavement, cell=GROUND_CELL), "asphalt": tri_layer(car, cell=GROUND_CELL),
+        "ground": {"pavement": tri_layer(pavement, cell=GROUND_CELL),
+                   "asphalt": tri_layer(car.difference(marks), cell=GROUND_CELL),
+                   "marking": tri_layer(marks, min_area=0.05, cell=GROUND_CELL),
                    "pedestrian": tri_layer(walk, cell=GROUND_CELL), "park": tri_layer(park, cell=GROUND_CELL)},
         "terrain": terrain,
         "parts": parts,

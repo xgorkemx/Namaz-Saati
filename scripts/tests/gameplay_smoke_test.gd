@@ -154,7 +154,8 @@ func _run() -> void:
 	var start := p.global_position
 	await _hold("move_forward", 2.0)
 	var walked := start.distance_to(p.global_position)
-	_check("jog_forward", walked > 4.0, "distance=%.2f" % walked)
+	# Walking is the default pace (no run key held): ~1.9 m/s, clearly below a jog.
+	_check("walk_forward", walked > 2.2 and walked < 5.5, "distance=%.2f" % walked)
 	await _shot("02_jog")
 
 	# Jump.
@@ -230,7 +231,8 @@ func _run() -> void:
 		"keys=%s" % [_keys_of("vehicle_enter_exit")])
 	var e_actions: Array[String] = []
 	for a in InputMap.get_actions():
-		if KEY_E in _keys_of(a):
+		# "ui_" actions are only read while the pause menu is open.
+		if KEY_E in _keys_of(a) and not String(a).begins_with("ui_"):
 			e_actions.append(String(a))
 	_check("input_e_only_headlights", e_actions == ["vehicle_headlights"], "E -> %s" % [e_actions])
 	_check("input_vehicle_keys", _keys_of("vehicle_camera") == [KEY_C] and _keys_of("vehicle_engine") == [KEY_R]

@@ -24,7 +24,7 @@ haritası, markası, müziği veya varlığı kullanılmaz.
 | Yaya | Tuş | Gamepad |
 |---|---|---|
 | Hareket | W A S D | Sol çubuk |
-| Sprint / Yürü | Shift / Alt | A |
+| Koş (basılı tut) / Hafif koşu — tuşsuz hareket yürümedir | Shift / Alt | A |
 | Zıpla | Space | X |
 | Çömel | C veya Ctrl | B |
 | Ateş et (silahsızken yumruk) | Sol tık | RT |
@@ -292,13 +292,18 @@ kendiliğinden okunur (ses: Wikimedia Commons, CC0).
 Arazi gerçek: Copernicus GLO-30 yükseklik modelinden 10 m ızgara (Galata ≈48 m, Taksim ≈79 m, Karaköy ≈3 m, deniz 0).
 Sokaklar, kaldırımlar, rıhtım ve binalar yokuşu izler. Binalarda kiremit kırma çatılar, sokak cephelerinde cumba ve
 demir korkuluklu balkonlar, çatı su depoları prosedürel olarak eklenir (veri değil, kural tabanlı).
-Dükkân katlarında Türkçe isimli tabelalar vardır (64 farklı pano: bakkal, eczane, döner, kuyumcu, berber, manav…;
-hepsi jenerik/kurgusal isim, gerçek marka yok). Pano atlası `tools/signs/make_shop_signs.py` ile üretilir
-(`assets/textures/signs/shop_signs_tr.png`); geceleri ışıklı kutu gibi yanar.
 Binalar kutu değildir: saçak kornişi, dükkân saçağı, köşe plastırları, çekme çatı katları, çatılarda çanak anten,
 güneş enerjili su ısıtıcısı, baca ve TV anteni vardır. Dar sokaklarda karşılıklı çamaşır ipleri (rüzgârda sallanan
 çamaşırlar), balkonlarda gönderde Türk bayrakları ve bazı cephelerde asılı büyük bayraklar bulunur (bayrak,
 Türk Bayrağı Kanunu ölçüleriyle shader'da çizilir). Hepsi tohumlu kurallarla yerleşir, OSM verisi değildir.
+**Sürülebilir şehir:** Sokak ağı gerçek İstanbul planıdır ama araç yolları sürüş için genişletilmiştir. Her araç
+yolu en az iki şerittir (ara sokak 7 m, cadde 8–9 m, ana cadde / bulvar 11–15 m ve 3–4 şerit, otoyol 15,5 m ve
+4 şerit); tek yönlü ana caddeler 3 şeritlidir. Binalar yol kenarından en az 2,2 m (kaldırım payı) geri
+çekilir; bunun için çok küçülen binalar kaldırılır. Asfaltta şerit çizgileri vardır: kesikli şerit ayırıcılar,
+çift yönlü geniş yollarda çift düz orta çizgi, cadde ve üstü yollarda kenar çizgisi, 8 m ve daha geniş yolların
+kavşaklarında yaya geçidi. Çizgiler dekal değil, asfalttan kesilmiş ayrı bir zemin katmanıdır (titreme yapmaz).
+Binaların zemin katı sokak tarafındaki en yüksek zemine oturur; yokuşun alt tarafında kalan kısım taş kaide
+olarak örülür (kaldırım artık dükkân camını kesmez). Dükkân tabelaları kaldırıldı.
 Gece: en yakın lambalar gerçek (bir kısmı gölgeli) ışıktır; uzaktaki lambalar, duvar lambaları ve dükkân camları
 zemine ışık havuzu düşürür (decal). Lambası haritada olmayan caddelere ~24 m'de bir cephe armatürü varsayılır.
 **F6** havayı değiştirir: kuru → **yağmur** → yağmur sonrası (ıslak zemin, yavaşça kurur). Yağmurda kapalı gök,
