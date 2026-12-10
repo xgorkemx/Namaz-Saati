@@ -228,10 +228,125 @@ namespace PortSolano
                 cam.transform.LookAt(m + Vector3.up * 5f);
                 yield return Shot(dir, "11_bridge_deck");
             }
+            if (vehicleSystem != null && vehicleSystem.vehicles.Count > 0)
+                yield return VehicleTest(dir, orbit);
             if (kitRenderer != null)
                 Debug.Log(string.Format("[PortSolano][test] kit drawn: {0} instances in {1} batches", kitRenderer.DrawnInstances, kitRenderer.DrawnBatches));
             Debug.Log(string.Format("[PortSolano][test] done fps={0:F1}", fps));
             Application.Quit();
+        }
+
+        static string CarState(VehicleController car)
+        {
+            return string.Format("pos={0} up.y={1:F2} wheels on ground={2} speed={3:F1} km/h gear={4} rpm={5:F0}",
+                car.transform.position.ToString("F2"), car.transform.up.y, car.GroundedWheels, car.SpeedKmh, car.Gear, car.Rpm);
+        }
+
+        IEnumerator Wait(float seconds)
+        {
+            float t = 0f;
+            while (t < seconds) { t += Time.deltaTime; yield return null; }
+        }
+
+        /// Drives a car on the first bridge: launch, braking, a low-speed turn, getting in and out.
+        IEnumerator VehicleTest(string dir, OrbitCamera orbit)
+        {
+            Time.maximumDeltaTime = 0.1f;
+            var cars = vehicleSystem.vehicles;
+            VehicleController car = cars[cars.Count - 1];
+            Debug.Log("[PortSolano][test] parked car (" + car.spec.displayName + "): " + CarState(car));
+            int upright = 0, resting = 0;
+            foreach (VehicleController v in cars)
+            {
+                if (v.transform.up.y > 0.9f) upright++;
+                if (v.SpeedKmh < 1f && v.GroundedWheels >= 3) resting++;
+            }
+            Debug.Log(string.Format("[PortSolano][test] all cars: {0} total, {1} upright, {2} resting on their wheels", cars.Count, upright, resting));
+            orbit.enabled = false;
+            cam.transform.position = car.transform.TransformPoint(new Vector3(-3.6f, 1.5f, 4.4f));
+            cam.transform.LookAt(car.transform.position + Vector3.up * 0.7f);
+            yield return Shot(dir, "12_car_parked");
+
+            if (regionData.bridges == null || regionData.bridges.Count == 0)
+                yield break;
+            float[] bp = regionData.bridges[0].p;
+            int n = bp.Length / 2;
+            var a = new Vector3(bp[0], 0f, -bp[1]);
+            var b = new Vector3(bp[2 * n - 2], 0f, -bp[2 * n - 1]);
+            Vector3 along = (b - a).normalized;
+            Vector3 start = a + along * 18f;
+            RaycastHit hit;
+            int mask = ~((1 << 2) | (1 << VehicleController.Layer));
+            if (!Physics.Raycast(start + Vector3.up * 80f, Vector3.down, out hit, 200f, mask, QueryTriggerInteraction.Ignore))
+            {
+                Debug.Log("[PortSolano][test] no bridge deck under the test start");
+                yield break;
+            }
+            car.Teleport(hit.point + Vector3.up * 0.45f, Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg);
+            yield return Wait(2.5f);
+            Debug.Log(string.Format("[PortSolano][test] on the bridge ({0:F0} m long): body {1:F2} m above the deck, {2}",
+                Vector3.Distance(a, b), car.transform.position.y - hit.point.y, CarState(car)));
+
+            bool entered = vehicleSystem.Enter(car);
+            yield return Wait(0.6f);
+            Debug.Log(string.Format("[PortSolano][test] enter={0} driving={1} seat local={2} engine={3}",
+                entered, player.Driving, player.transform.localPosition.ToString("F2"), car.EngineOn));
+            cam.transform.position = car.transform.TransformPoint(new Vector3(-2.4f, 1.35f, 2.6f));
+            cam.transform.LookAt(car.transform.TransformPoint(new Vector3(-0.3f, 0.95f, 0f)));
+            yield return Shot(dir, "13_car_driver");
+            orbit.enabled = true;
+
+            car.testInput = true;
+            car.throttle = 1f;
+            Vector3 p0 = car.transform.position;
+            float t = 0f, v2 = -1f;
+            while (t < 4f)
+            {
+                t += Time.deltaTime;
+                if (t >= 2f && v2 < 0f)
+                    v2 = car.SpeedKmh;
+                yield return null;
+            }
+            float v4 = car.SpeedKmh;
+            Debug.Log(string.Format("[PortSolano][test] full throttle 4 s: {0:F1} m, {1:F1} km/h after 2 s, {2:F1} km/h after 4 s; {3}",
+                Vector3.Distance(p0, car.transform.position), v2, v4, CarState(car)));
+            yield return Shot(dir, "14_car_driving");
+
+            car.throttle = 0f;
+            car.brakeInput = 1f;
+            Vector3 p1 = car.transform.position;
+            t = 0f;
+            while (car.SpeedKmh > 2f && t < 8f) { t += Time.deltaTime; yield return null; }
+            car.brakeInput = 0f;
+            Debug.Log(string.Format("[PortSolano][test] braking from {0:F0} km/h: {1:F1} s, {2:F1} m; {3}",
+                v4, t, Vector3.Distance(p1, car.transform.position), CarState(car)));
+
+            float yaw0 = car.transform.eulerAngles.y;
+            car.throttle = 0.5f;
+            car.steerInput = 1f;
+            yield return Wait(1.5f);
+            Debug.Log(string.Format("[PortSolano][test] half throttle + full right lock 1.5 s: heading {0:F0} deg; {1}",
+                Mathf.DeltaAngle(yaw0, car.transform.eulerAngles.y), CarState(car)));
+            car.throttle = 0f;
+            car.steerInput = 0f;
+            car.brakeInput = 1f;
+            t = 0f;
+            while (car.SpeedKmh > 2f && t < 6f) { t += Time.deltaTime; yield return null; }
+            car.brakeInput = 0f;
+            car.handbrake = true;
+            yield return Wait(0.5f);
+            car.testInput = false;
+
+            bool exited = vehicleSystem.Exit(false);
+            yield return Wait(1f);
+            Debug.Log(string.Format("[PortSolano][test] exit={0} driving={1} player pos={2} grounded={3}, {4:F1} m from the car",
+                exited, player.Driving, player.transform.position.ToString("F2"), player.Grounded,
+                Vector3.Distance(player.transform.position, car.transform.position)));
+            orbit.enabled = false;
+            cam.transform.position = car.transform.TransformPoint(new Vector3(-5.5f, 2.0f, -5.0f));
+            cam.transform.LookAt(car.transform.position + Vector3.up * 0.8f);
+            yield return Shot(dir, "15_car_exit");
+            Time.maximumDeltaTime = 0.3333f;
         }
 
         static Transform FindDeep(Transform t, string name)
@@ -266,6 +381,7 @@ namespace PortSolano
         Light sun;
         Camera cam;
         KitRenderer kitRenderer;
+        VehicleSystem vehicleSystem;
         RegionData regionData;
         RegionBuilder regionBuilder;
 
@@ -366,6 +482,7 @@ namespace PortSolano
             CityProps.Build(data, builder, root.transform, out trees, out lamps);
             var cull = new float[32];
             cull[CityProps.PropLayer] = CityProps.PropDistance;
+            cull[VehicleController.Layer] = 350f;
             cam.layerCullDistances = cull;
             cam.layerCullSpherical = true;
             Debug.Log(string.Format("[PortSolano] props: {0} trees, {1} lamps; {2} mosques, {3} minarets, {4} bridges",
@@ -425,6 +542,8 @@ namespace PortSolano
             orbit.target = pg.transform;
             orbit.yaw = yaw;
 
+            SpawnVehicles(data, builder, spawn, yaw, orbit);
+
             watch.Stop();
             stats = string.Format("{0} bina · {1:N0} üçgen · {4:N0} cephe modülü ({5:N0} duvar) · yükleme {2:F1} sn (json {3:F1} sn)",
                 builder.BuildingCount, builder.TriangleCount, watch.ElapsedMilliseconds / 1000f, parseMs / 1000f,
@@ -433,6 +552,65 @@ namespace PortSolano
             Debug.Log("[PortSolano] " + regionName + ": " + stats);
             Debug.Log(string.Format("[PortSolano] building details: {0} cornices, {1} penthouses, {2} roof items, {3} tanks, {4} chimneys",
                 builder.CorniceCount, builder.PenthouseCount, builder.RoofClutterCount, builder.RoofTankCount, builder.ChimneyCount));
+        }
+
+        /// Parked cars of the region plus one next to the player's start.
+        void SpawnVehicles(RegionData data, RegionBuilder builder, Vector3 spawn, float yaw, OrbitCamera orbit)
+        {
+            var vg = new GameObject("Vehicles");
+            vehicleSystem = vg.AddComponent<VehicleSystem>();
+            vehicleSystem.player = player;
+            vehicleSystem.orbit = orbit;
+            vehicleSystem.Load();
+            if (vehicleSystem.UsableModels == 0)
+            {
+                Debug.LogWarning("[PortSolano] no vehicle models: no cars");
+                return;
+            }
+            int index = 0;
+            if (data.vehicle_spawns != null)
+            {
+                foreach (VehicleSpawnData vs in data.vehicle_spawns)
+                {
+                    if (vs == null || vs.position == null || vs.position.Length < 3)
+                        continue;
+                    float x = vs.position[0];
+                    float z = vs.position[2];
+                    float y = Mathf.Max(vs.position[1], builder.HeightAt(x, z)) + 0.35f;
+                    // source yaw is right-handed around +Y with the car facing +z
+                    vehicleSystem.Spawn(vs.vehicle, new Vector3(x, y, -z), 180f - vs.yaw_degrees, index++);
+                }
+            }
+            // a free, level spot a few metres from the player
+            Physics.SyncTransforms();
+            int mask = ~(1 << 2);
+            bool placed = false;
+            for (int ring = 0; ring < 5 && !placed; ring++)
+            {
+                for (int k = 0; k < 12 && !placed; k++)
+                {
+                    float ang = k * 30f * Mathf.Deg2Rad;
+                    float dist = 6f + ring * 3f;
+                    Vector3 p = spawn + new Vector3(Mathf.Sin(ang) * dist, 0f, Mathf.Cos(ang) * dist);
+                    for (int turn = 0; turn < 2 && !placed; turn++)
+                    {
+                        float carYaw = yaw + turn * 90f;
+                        Vector3 fwd = Quaternion.Euler(0f, carYaw, 0f) * Vector3.forward;
+                        float y0 = builder.HeightAt(p.x, -p.z);
+                        float y1 = builder.HeightAt(p.x + fwd.x * 2.3f, -(p.z + fwd.z * 2.3f));
+                        float y2 = builder.HeightAt(p.x - fwd.x * 2.3f, -(p.z - fwd.z * 2.3f));
+                        if (Mathf.Abs(y1 - y2) > 0.35f)
+                            continue;
+                        float top = Mathf.Max(y0, Mathf.Max(y1, y2)) + data.kerb;
+                        if (Physics.CheckBox(new Vector3(p.x, top + 1.15f, p.z), new Vector3(1.2f, 0.65f, 2.7f),
+                            Quaternion.Euler(0f, carYaw, 0f), mask, QueryTriggerInteraction.Ignore))
+                            continue;
+                        placed = vehicleSystem.Spawn("", new Vector3(p.x, top + 0.35f, p.z), carYaw, index++) != null;
+                    }
+                }
+            }
+            Debug.Log(string.Format("[PortSolano] vehicles: {0} cars, {1} models, car near the start {2}",
+                vehicleSystem.vehicles.Count, vehicleSystem.UsableModels, placed ? "placed" : "NOT placed"));
         }
 
         /// The player model (Blender character on the Universal Animation
@@ -530,10 +708,24 @@ namespace PortSolano
 
             Shadow(new Rect(16f, 12f, 900f, 28f), string.Format("Port Solano ({0}) — {1} — {2:F0} FPS", Version, regionName, fps));
             Shadow(new Rect(16f, 38f, 900f, 28f), stats);
+            VehicleController car = vehicleSystem != null ? vehicleSystem.Current : null;
             if (showHelp)
             {
-                Shadow(new Rect(16f, 76f, 900f, 28f), "W A S D: yürü · Shift: koş · Alt: hafif koşu · Boşluk: zıpla");
+                if (car != null)
+                    Shadow(new Rect(16f, 76f, 900f, 28f), "W: gaz · S: fren / geri · A D: direksiyon · Boşluk: el freni · H: farlar · F: araçtan in");
+                else
+                    Shadow(new Rect(16f, 76f, 900f, 28f), "W A S D: yürü · Shift: koş · Alt: hafif koşu · Boşluk: zıpla · F: araca bin");
                 Shadow(new Rect(16f, 102f, 900f, 28f), "Fare: kamera · Tekerlek: yakınlık · R: başlangıca dön · Esc: menü · F1: yardım · F11: tam ekran");
+            }
+            if (car != null)
+            {
+                string gear = car.Gear < 0 ? "R" : car.Gear.ToString();
+                GUI.Label(new Rect(w - 380f, h - 124f, 360f, 50f), string.Format("{0:F0} km/sa", car.SpeedKmh), titleStyle);
+                Shadow(new Rect(w - 380f, h - 72f, 360f, 28f), string.Format("{0} · vites {1} · {2:F0} d/dk", car.spec.displayName, gear, car.Rpm));
+            }
+            else if (vehicleSystem != null && vehicleSystem.Nearby != null && !Paused)
+            {
+                GUI.Label(new Rect(0f, h - 130f, w, 44f), "F — " + vehicleSystem.Nearby.spec.displayName + ": bin", titleStyle);
             }
             Shadow(new Rect(16f, h - 36f, 900f, 28f), attribution);
 
@@ -545,6 +737,8 @@ namespace PortSolano
                     SetPaused(false);
                 if (GUI.Button(new Rect(w * 0.5f - 160f, h * 0.5f + 6f, 320f, 54f), "Başlangıca dön", buttonStyle))
                 {
+                    if (vehicleSystem != null && vehicleSystem.Current != null)
+                        vehicleSystem.Exit(true);
                     if (player != null)
                         player.Respawn();
                     SetPaused(false);

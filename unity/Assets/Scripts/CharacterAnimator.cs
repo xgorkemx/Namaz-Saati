@@ -13,7 +13,9 @@ namespace PortSolano
         // speeds (m/s) at which each clip plays at its natural pace
         static readonly float[] Speeds = { 0f, 1.5f, 4.2f, 6.8f };
         const string AirClip = "Jump_Loop";
+        const string DriveClip = "Driving_Loop";
         const int Air = 4;
+        const int Drive = 5;
 
         public PlayerController player;
         public bool Ready { get; private set; }
@@ -21,9 +23,12 @@ namespace PortSolano
 
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
-        readonly AnimationClipPlayable[] plays = new AnimationClipPlayable[5];
-        readonly float[] lengths = new float[5];
-        readonly float[] weights = new float[5];
+        readonly AnimationClipPlayable[] plays = new AnimationClipPlayable[6];
+        readonly float[] lengths = new float[6];
+        readonly float[] weights = new float[6];
+        bool hasDrive;
+        float driveTime;
+        float driveBlend;
         float idleTime;
         float airTime;
         float phase;
@@ -46,7 +51,17 @@ namespace PortSolano
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             graph = PlayableGraph.Create("Character");
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            mixer = AnimationMixerPlayable.Create(graph, 5);
+            mixer = AnimationMixerPlayable.Create(graph, 6);
+            AnimationClip driveClip = Find(clips, DriveClip);
+            if (driveClip != null)
+            {
+                plays[Drive] = AnimationClipPlayable.Create(graph, driveClip);
+                plays[Drive].SetApplyFootIK(false);
+                plays[Drive].SetSpeed(0.0);
+                lengths[Drive] = Mathf.Max(0.05f, driveClip.length);
+                graph.Connect(plays[Drive], 0, mixer, Drive);
+                hasDrive = true;
+            }
             for (int i = 0; i < 5; i++)
             {
                 string name = i < 4 ? Locomotion[i] : AirClip;
@@ -117,9 +132,21 @@ namespace PortSolano
             for (int i = 1; i < 4; i++)
                 plays[i].SetTime(phase * lengths[i]);
             plays[Air].SetTime(airTime);
+            // seated at the wheel
+            bool driving = hasDrive && player.Driving;
+            driveBlend = Mathf.MoveTowards(driveBlend, driving ? 1f : 0f, dt / 0.2f);
+            if (driving)
+                airBlend = 0f;
+            float body = 1f - driveBlend;
             for (int i = 0; i < 4; i++)
-                mixer.SetInputWeight(i, weights[i] * (1f - airBlend));
-            mixer.SetInputWeight(Air, airBlend);
+                mixer.SetInputWeight(i, weights[i] * (1f - airBlend) * body);
+            mixer.SetInputWeight(Air, airBlend * body);
+            if (hasDrive)
+            {
+                driveTime = Mathf.Repeat(driveTime + dt, lengths[Drive]);
+                plays[Drive].SetTime(driveTime);
+                mixer.SetInputWeight(Drive, driveBlend);
+            }
         }
 
         void OnDestroy()

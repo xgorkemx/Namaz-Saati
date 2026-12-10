@@ -11,6 +11,9 @@ namespace PortSolano
         public float distance = 4.6f;
         public float sensitivity = 2.2f;
         public float pivotHeight = 1.5f;
+        /// While set (a driven car), the camera swings back behind it when the mouse is left alone.
+        public Transform follow;
+        float idle;
 
         static float Axis(string axis)
         {
@@ -30,16 +33,26 @@ namespace PortSolano
                 return;
             if (!Game.Paused)
             {
-                yaw += Axis("Mouse X") * sensitivity;
-                pitch = Mathf.Clamp(pitch - Axis("Mouse Y") * sensitivity, -35f, 75f);
-                distance = Mathf.Clamp(distance - Input.mouseScrollDelta.y * 0.6f, 1.6f, 14f);
+                float mx = Axis("Mouse X");
+                float my = Axis("Mouse Y");
+                yaw += mx * sensitivity;
+                pitch = Mathf.Clamp(pitch - my * sensitivity, -35f, 75f);
+                idle = Mathf.Abs(mx) + Mathf.Abs(my) > 0.01f ? 0f : idle + Time.deltaTime;
+                if (follow != null && idle > 1.2f)
+                {
+                    Vector3 f = follow.forward;
+                    f.y = 0f;
+                    if (f.sqrMagnitude > 0.01f)
+                        yaw = Mathf.LerpAngle(yaw, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, Mathf.Clamp01(Time.deltaTime * 2.5f));
+                }
+                distance = Mathf.Clamp(distance - Input.mouseScrollDelta.y * 0.6f, 1.6f, 18f);
             }
             Vector3 pivot = target.position + Vector3.up * pivotHeight;
             Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 back = rot * Vector3.back;
             float d = distance;
             RaycastHit hit;
-            int mask = ~(1 << 2);
+            int mask = ~((1 << 2) | (1 << VehicleController.Layer));
             if (Physics.SphereCast(pivot, 0.22f, back, out hit, distance, mask, QueryTriggerInteraction.Ignore))
                 d = Mathf.Max(0.35f, hit.distance);
             transform.position = pivot + back * d;

@@ -24,6 +24,7 @@ namespace PortSolano
         Vector3 planar;
         float vy;
 
+        public bool Driving { get; private set; }
         public bool Grounded { get { return cc != null && cc.isGrounded; } }
         public float PlanarSpeed { get { return planar.magnitude; } }
 
@@ -41,8 +42,31 @@ namespace PortSolano
             vy = 0f;
         }
 
+        /// Sits the character in a car: no walking, no collision, carried by the seat.
+        public void SetDriving(Transform vehicle, Vector3 seat)
+        {
+            Driving = true;
+            cc.enabled = false;
+            planar = Vector3.zero;
+            vy = 0f;
+            transform.SetParent(vehicle, false);
+            transform.localPosition = seat;
+            transform.localRotation = Quaternion.identity;
+        }
+
+        public void StopDriving(Vector3 position, float yaw)
+        {
+            transform.SetParent(null, true);
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            transform.localScale = Vector3.one;
+            cc.enabled = true;
+            Driving = false;
+        }
+
         void Update()
         {
+            if (Driving)
+                return;
             float dt = Time.deltaTime;
             Vector3 wish = Vector3.zero;
             bool jump = false;

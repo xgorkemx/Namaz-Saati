@@ -22,6 +22,9 @@ namespace PortSolano.EditorTools
             new[] { "assets/models/buildings/facade_kit.glb", "facade_kit.glb" },
             new[] { "assets/characters/solano_female/solano_female.glb", "character/solano_female.glb" },
             new[] { "assets/animations/universal_animation_library/UAL1_Standard.glb", "anim/UAL1_Standard.glb" },
+            new[] { "assets/vehicles/solano/aurora_gt.glb", "vehicles/aurora_gt.glb" },
+            new[] { "assets/vehicles/solano/terra_ev.glb", "vehicles/terra_ev.glb" },
+            new[] { "assets/vehicles/solano/vento_r.glb", "vehicles/vento_r.glb" },
             new[] { "assets/vegetation/quaternius_nature/CommonTree_1.gltf", "nature/CommonTree_1.gltf" },
             new[] { "assets/vegetation/quaternius_nature/CommonTree_1.bin", "nature/CommonTree_1.bin" },
             new[] { "assets/vegetation/quaternius_nature/CommonTree_2.gltf", "nature/CommonTree_2.gltf" },
@@ -76,6 +79,12 @@ namespace PortSolano.EditorTools
                 File.Copy(from, Path.Combine(dst, file), true);
                 Debug.Log("[PortSolano] copied " + from);
             }
+            // vehicle definitions, parsed at run time (VehicleSpec.cs)
+            string vsrc = Path.Combine(RepoRoot, "data", "vehicles");
+            string vdst = Path.Combine(Application.dataPath, "StreamingAssets", "vehicles");
+            Directory.CreateDirectory(vdst);
+            foreach (string file in Directory.GetFiles(vsrc, "*.tres"))
+                File.Copy(file, Path.Combine(vdst, Path.GetFileName(file)), true);
             // models imported by glTFast, loaded with Resources.Load at run time
             string imported = Path.Combine(Application.dataPath, "Resources", "Imported");
             Directory.CreateDirectory(imported);
@@ -104,7 +113,31 @@ namespace PortSolano.EditorTools
             var mat = new Material(shader);
             mat.enableInstancing = true;
             AssetDatabase.CreateAsset(mat, path);
+            // car glass and lamp lenses: Standard shader in its transparent mode
+            Transparent("CarGlass", new Color(0.10f, 0.12f, 0.13f, 0.45f), 0.95f, 0.1f);
+            Transparent("CarLens", new Color(0.90f, 0.93f, 0.96f, 0.16f), 0.95f, 0f);
+            Transparent("CarTailLens", new Color(0.55f, 0.02f, 0.02f, 0.55f), 0.93f, 0f);
             AssetDatabase.SaveAssets();
+        }
+
+        static void Transparent(string name, Color colour, float smoothness, float metallic)
+        {
+            string path = "Assets/Resources/Imported/" + name + ".mat";
+            AssetDatabase.DeleteAsset(path);
+            var m = new Material(Shader.Find("Standard"));
+            m.color = colour;
+            m.SetFloat("_Glossiness", smoothness);
+            m.SetFloat("_Metallic", metallic);
+            m.SetFloat("_Mode", 3f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.DisableKeyword("_ALPHATEST_ON");
+            m.DisableKeyword("_ALPHABLEND_ON");
+            m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            AssetDatabase.CreateAsset(m, path);
         }
 
         static void PrepareScene()

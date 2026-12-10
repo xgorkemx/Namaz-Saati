@@ -45,6 +45,13 @@ namespace PortSolano
         public float pb = -1f;      // parent building index
     }
 
+    public class VehicleSpawnData
+    {
+        public string vehicle;          // res://data/vehicles/<id>.tres
+        public float[] position;
+        public float yaw_degrees;
+    }
+
     public class BridgeData
     {
         public string k;            // road class
@@ -71,6 +78,7 @@ namespace PortSolano
         public List<float[]> curbs;
         public List<float[]> quay;
         public List<BridgeData> bridges;
+        public List<VehicleSpawnData> vehicle_spawns;
         public float[] trees;       // x, z pairs
         public float[] lamps;       // x, z, yaw (degrees) triples
         public SpawnData player_spawn;
