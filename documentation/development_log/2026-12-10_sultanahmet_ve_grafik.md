@@ -127,3 +127,19 @@ Hepsi `osm_region.gd` içinde gerçek geometri (shader hilesi değil), tohumlu k
 - Bilinen sınırlar: yağmurun kendisi (damla, sıçrama, ıslak cephe/araç) yok — yalnızca "yağmur sonrası" zemin;
   bordür yüzleri ve köprü tabliyesi eski malzemede (kuru kalır). Yansımalar ekran-uzayıdır (SSR): ekranda
   olmayan şey yansımaz.
+
+## Yağmur (damla + sıçrama)
+
+- `scripts/environment/rain_effect.gd` (`RainEffect`): kamerayla gezen iki damla katmanı (geniş seyrek +
+  kamera önünde yoğun), `assets/materials/shaders/rain_drops.gdshader` özel parçacık shader'ı.
+  Hazır ParticleProcessMaterial'ın "temasta gizle" modu damlayı alt-yayıcıdan *önce* kapattığı için
+  sıçrama hiç çıkmıyordu; özel shader önce sıçramayı yayar, sonra damlayı kapatır.
+- Çarpışma: kamerayla taşınan `GPUParticlesCollisionHeightField3D` (4 m ızgaraya oturtulur, saniyede bir
+  tazelenir). `follow_camera` yalnızca X/Z izlediği için DEM'de 60 m yükseklikteki sokaklarda çarpışma
+  yoktu — elle taşınıyor. Damlalar çatı, tente ve zeminde durur, sıçrar.
+- Zemin shader'ında yağmur halkaları (`city_rain`), kapalı gök/pus/bulut, gece ışıkta sıcak tonlu damlalar.
+- Ses: AudioStreamGenerator ile süzülmüş gürültü + tıkırtı (dosya/asset yok).
+- F6: kuru → yağmur → yağmur sonrası. Önizleme: `--rain=1 --slowmo=0.03` (yazılım render ~1 fps'te
+  sıçramalar kareler arasında kaybolmasın diye zaman yavaşlatılır).
+- Sınırlar: cepheler/araçlar ıslanmaz; sıçrama yalnız kamera çevresi ~9 m'de; damla yüksekliği alanı
+  kapalı mekânda (balkon altı) yükseklik alanı tek kat olduğundan alt kat korunmaz; ses sentetiktir.

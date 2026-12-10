@@ -23,6 +23,13 @@ extends Node3D
 		wetness = clampf(v, 0.0, 1.0)
 		RenderingServer.global_shader_parameter_set("city_wetness", wetness)
 var wetness_target := 0.0
+## Rain 0..1 (`city_rain` global: drops, splashes, puddle ripples, overcast
+## sky, haze, rain sound). Weather cycles with F6: dry -> rain -> after rain.
+enum Weather { DRY, RAIN, AFTER_RAIN }
+var weather := Weather.DRY
+var rain := 0.0
+var rain_target := 0.0
+var rain_fx: RainEffect
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -38,6 +45,14 @@ func _ready() -> void:
 		if a.begins_with("--wet="):
 			wetness_target = clampf(float(a.get_slice("=", 1)), 0.0, 1.0)
 			wetness = wetness_target
+		elif a.begins_with("--rain="):
+			rain_target = clampf(float(a.get_slice("=", 1)), 0.0, 1.0)
+			rain = rain_target
+			if rain > 0.0:
+				weather = Weather.RAIN
+				wetness_target = 1.0
+				wetness = 1.0
+	RenderingServer.global_shader_parameter_set("city_rain", rain)
 	RenderingServer.global_shader_parameter_set("city_wetness", wetness)
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -144,12 +159,37 @@ func _ready() -> void:
 	moon.rotation_degrees = Vector3(-38.0, sun_azimuth_degrees + 150.0, 0.0)
 	add_child(moon)
 
+	rain_fx = RainEffect.new()
+	rain_fx.name = "Rain"
+	add_child(rain_fx)
 	_build_backdrop()
 	_apply_sun()
 	GameSettings.register_environment(environment, sun, camera_attributes)
 
 
+## F6: dry -> rain -> after rain (wet, no rain) -> dry. Returns a label.
+func cycle_weather() -> String:
+	weather = ((weather + 1) % 3) as Weather
+	match weather:
+		Weather.RAIN:
+			rain_target = 1.0
+			wetness_target = 1.0
+			return "Yağmur"
+		Weather.AFTER_RAIN:
+			rain_target = 0.0
+			wetness_target = 1.0
+			return "Yağmur sonrası (ıslak zemin)"
+		_:
+			rain_target = 0.0
+			wetness_target = 0.0
+			return "Kuru (zemin kuruyor)"
+
+
 func _process(delta: float) -> void:
+	if not is_equal_approx(rain, rain_target):
+		rain = move_toward(rain, rain_target, 0.2 * delta)
+		RenderingServer.global_shader_parameter_set("city_rain", rain)
+		_apply_sun()
 	if not is_equal_approx(wetness, wetness_target):
 		var rate := 0.25 if wetness_target > wetness else 0.025
 		wetness = move_toward(wetness, wetness_target, rate * delta)
@@ -212,6 +252,25 @@ func _apply_sun() -> void:
 	environment.ambient_light_color = Color(0.36, 0.42, 0.6).lerp(Color(0.78, 0.77, 0.75), daylight)
 	environment.tonemap_exposure = lerpf(1.55, 1.12, daylight)
 	environment.fog_light_color = Color(0.05, 0.06, 0.1).lerp(Color(0.7, 0.76, 0.84), daylight).lerp(Color(0.85, 0.6, 0.45), dusk * 0.4)
+	# Rain: overcast grey sky, dim sun, low haze, flatter colour.
+	var r := rain
+	if r > 0.0:
+		var over_top := Color(0.015, 0.018, 0.03).lerp(Color(0.4, 0.43, 0.47), daylight)
+		var over_hor := Color(0.04, 0.045, 0.06).lerp(Color(0.56, 0.58, 0.61), daylight)
+		sky_material.set_shader_parameter("sky_top_color", night_top.lerp(day_top, daylight).lerp(over_top, r * 0.9))
+		sky_material.set_shader_parameter("sky_horizon_color", night_horizon.lerp(day_horizon, daylight).lerp(over_hor, r * 0.9))
+		sky_material.set_shader_parameter("cloud_lit", lit.lerp(lit * 0.62, r))
+		sky_material.set_shader_parameter("cloud_shade", shade.lerp(shade * 0.55, r))
+		sun.light_energy *= 1.0 - 0.8 * r
+		environment.ambient_light_energy *= 1.0 - 0.2 * r * daylight
+	sky_material.set_shader_parameter("cloud_coverage", lerpf(0.56, 0.95, r))
+	environment.fog_depth_begin = lerpf(220.0, 45.0, r)
+	environment.fog_density = lerpf(0.3, 0.8, r)
+	environment.volumetric_fog_density = lerpf(0.0022, 0.0075, r)
+	environment.adjustment_saturation = lerpf(1.14, 0.96, r)
+	if rain_fx:
+		rain_fx.night = night
+		rain_fx.intensity = r
 	environment.glow_intensity = lerpf(0.4, 0.95, night)
 	environment.glow_hdr_threshold = lerpf(1.2, 0.85, night)
 	RenderingServer.global_shader_parameter_set("city_night", night)

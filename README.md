@@ -51,7 +51,7 @@ Aynı tuşun yayada ve araçta farklı işi var: C yayada çömelir, araçta kam
 değiştirir, araçta motoru açar/kapar; Space yayada zıplar, araçta el frenidir. Her işlev yalnız kendi bağlamında
 çalışır. Duman testi bunu ve aynı bağlamda tuş çakışması olmadığını kontrol eder.
 
-Sistem: **Esc** duraklat · **F5** hızlı kayıt · **F9** hızlı yükle · **F8** grafik kalitesi · **F6** ıslak zemin (yağmur sonrası) · **F1** kontroller · **F3** hata ayıklama.
+Sistem: **Esc** duraklat · **F5** hızlı kayıt · **F9** hızlı yükle · **F8** grafik kalitesi · **F6** hava (kuru → yağmur → yağmur sonrası) · **F1** kontroller · **F3** hata ayıklama.
 Zaman: **T** saati 1 saat ileri al · **N** gün/gece döngüsünü başlat/durdur (varsayılan: 1 oyun günü = 24 dakika).
 
 ## Aşama 1 içeriği
@@ -254,8 +254,10 @@ güneş enerjili su ısıtıcısı, baca ve TV anteni vardır. Dar sokaklarda ka
 Türk Bayrağı Kanunu ölçüleriyle shader'da çizilir). Hepsi tohumlu kurallarla yerleşir, OSM verisi değildir.
 Gece: en yakın lambalar gerçek (bir kısmı gölgeli) ışıktır; uzaktaki lambalar, duvar lambaları ve dükkân camları
 zemine ışık havuzu düşürür (decal). Lambası haritada olmayan caddelere ~24 m'de bir cephe armatürü varsayılır.
-**F6** ile zemin yağmur sonrası ıslanır: koyulaşan, parlayan asfalt ve ışıkları yansıtan su birikintileri
-(`--wet=1` ile önizleme).
+**F6** havayı değiştirir: kuru → **yağmur** → yağmur sonrası (ıslak zemin, yavaşça kurur). Yağmurda kapalı gök,
+pus, düşen damlalar (kamera çevresinde GPU parçacıkları), çatıya/tenteye/zemine çarpan damlanın **sıçraması**,
+birikintilerde halkalar ve sentezlenmiş yağmur sesi vardır; zemin koyulaşır, parlar, ışıkları yansıtır
+(`--rain=1` / `--wet=1` ile önizleme).
 
 ```
 # DEM (repoda yok, 20 MB):

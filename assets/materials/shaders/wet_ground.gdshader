@@ -10,6 +10,8 @@ shader_type spatial;
 //  * puddles shrink first as the ground dries (wetness falls).
 
 global uniform float city_wetness;
+// While it rains: expanding rings where drops hit puddles and wet ground.
+global uniform float city_rain;
 
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -40,6 +42,36 @@ float vnoise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x),
 		mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
+}
+
+vec2 hash22(vec2 p) {
+	return vec2(hash12(p), hash12(p + 19.19));
+}
+
+// Raindrop ripples: one drop per 0.4 m cell, each on its own cycle; returns
+// the slope (x, z) of the ring surface. Two layers at different rates.
+vec2 ripples(vec2 p, float t) {
+	vec2 g = vec2(0.0);
+	for (int layer = 0; layer < 2; layer++) {
+		vec2 q = p * (layer == 0 ? 2.5 : 3.3) + float(layer) * 7.3;
+		vec2 cell = floor(q);
+		for (int j = -1; j <= 1; j++) {
+			for (int i = -1; i <= 1; i++) {
+				vec2 c = cell + vec2(float(i), float(j));
+				vec2 h = hash22(c);
+				vec2 centre = c + 0.15 + 0.7 * h;
+				float ph = fract(t * (0.9 + 0.4 * h.x) + h.y);
+				vec2 d = q - centre;
+				float r = length(d);
+				float front = ph * 0.9;
+				float w = r - front;
+				float amp = (1.0 - ph) * (1.0 - ph) * smoothstep(0.22, 0.0, abs(w));
+				float wave = cos(w * 38.0) * amp;
+				g += (r > 1e-4 ? d / r : vec2(0.0)) * wave;
+			}
+		}
+	}
+	return g;
 }
 
 void fragment() {
@@ -79,6 +111,13 @@ void fragment() {
 	vec3 nflat = vec3(0.0, 0.0, 1.0);
 	nt = normalize(mix(nt, nflat, max(puddle, damp * 0.5)));
 
+	if (city_rain > 0.01) {
+		vec2 rg = ripples(wpos.xz, TIME) * city_rain;
+		float k = mix(0.12, 0.45, puddle) * (1.0 - smoothstep(15.0, 40.0, length(VERTEX)));
+		nt = normalize(nt + vec3(rg * k, 0.0));
+		// Rain on the surface: a little rougher than still water.
+		rough = mix(rough, rough + 0.06, city_rain * (1.0 - puddle));
+	}
 	vec3 wn = normalize(T * nt.x + B * nt.y + N * nt.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ALBEDO = alb;

@@ -79,6 +79,10 @@ func _ready() -> void:
 			_settle = maxi(1, int(a.get_slice("=", 1)))
 		elif a.begins_with("--also="):
 			also = a.get_slice("=", 1).split(",")
+		elif a.begins_with("--slowmo="):
+			# Software rendering runs at ~1 fps: slow the simulation so
+			# short-lived effects (rain splashes) are captured as in real time.
+			Engine.time_scale = clampf(float(a.get_slice("=", 1)), 0.001, 1.0)
 	var shot_list: Array = ALL_SHOTS
 	if region_id == "istanbul_beyoglu":
 		shot_list = ISTANBUL_SHOTS
