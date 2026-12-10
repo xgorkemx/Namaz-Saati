@@ -1,0 +1,85 @@
+name: Unity Windows build
+
+# Builds unity/ into a Windows .exe with GameCI. Needs three repository secrets
+# (Settings > Secrets and variables > Actions): UNITY_LICENSE, UNITY_EMAIL,
+# UNITY_PASSWORD. Without them the build step is skipped with a warning.
+
+on:
+  push:
+    branches:
+      - claude/port-solano-phase1
+    paths:
+      - 'unity/**'
+      - 'data/regions/istanbul_beyoglu.json'
+      - '.github/workflows/unity-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows 64-bit
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check Unity license secrets
+        id: license
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Unity secrets (UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD) are not set; the build was skipped. See unity/README.md."
+          fi
+
+      - name: Checkout
+        if: steps.license.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Free disk space for the Unity image
+        if: steps.license.outputs.ready == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Cache Unity Library
+        if: steps.license.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: Library-Windows-${{ hashFiles('unity/Packages/manifest.json', 'unity/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            Library-Windows-
+
+      - name: Build Windows player
+        if: steps.license.outputs.ready == 'true'
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          targetPlatform: StandaloneWindows64
+          buildName: PortSolano
+          buildMethod: PortSolano.EditorTools.BuildScript.BuildWindows
+          versioning: None
+          allowDirtyBuild: true
+
+      - name: Upload build
+        if: steps.license.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PortSolano-Windows
+          path: build/StandaloneWindows64
+          if-no-files-found: error
+          retention-days: 30
