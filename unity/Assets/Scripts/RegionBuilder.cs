@@ -279,7 +279,7 @@ namespace PortSolano
             var pts = new List<Vector2>(64);
             var street = new HashSet<int>();
             bool kitOn = kit != null && kit.HasModules;
-            var stoneBase = new Color32(160, 154, 146, 0);
+            var stoneBase = new Color32(160, 154, 146, Ashlar);
             for (int bi = 0; bi < count; bi++)
             {
                 BuildingData bd = data.buildings[bi];
@@ -379,7 +379,7 @@ namespace PortSolano
                 MeshBuilder col = TileFor(GroupCollision, centre, Tile);
                 long kitKey = TileKey(0, centre, KitTile);
                 Color32 plain = tint;
-                plain.a = 0;
+                plain.a = (kind == "galata_tower" || kind == "mosque" || kind == "church") ? Ashlar : (byte)0;
                 Color32 withWin = tint;
                 withWin.a = StreetWindows;
                 Color32 rearWin = tint;
@@ -984,6 +984,7 @@ namespace PortSolano
         const byte StreetWindows = 255; // window grid with shop fronts on the ground floor
         const byte RearWindows = 216;   // window grid, no shop fronts
         const byte RoofTiles = 128;     // clay tiles, UV in metres
+        const byte Ashlar = 40;         // coursed stone
 
         const int GroupSolid = 0;       // drawn, casts shadows
         const int GroupFar = 1;         // flat street walls behind the kit modules

@@ -1,6 +1,7 @@
 // Port Solano city surface: vertex colour (sRGB) as albedo, weathered with
 // world-space noise. The vertex alpha selects the surface type:
 //   0     plain (ground, blind walls, roofs, mouldings)
+//   0.16  coursed ashlar stone (towers, mosques, plinths)
 //   0.5   clay roof tiles, UV = metres along the eave / up the slope
 //   0.85  wall with a window grid, UV = (bays, floors above the ground floor)
 //   1     the same with shop fronts on the ground floor
@@ -81,6 +82,21 @@ Shader "PortSolano/CityLit"
             float groundTone = 0.90 + 0.13 * vnoise(pg * 0.42) + 0.10 * grain;
             float tone = lerp(wallTone, groundTone, flat);
             col *= lerp(1.0, tone, _Windows * lerp(0.45, 1.0, saturate(1.0 - dist / 320.0)));
+
+            // --- ashlar: staggered stone courses in the wall plane
+            {
+                float stone = step(0.08, kind) * step(kind, 0.25) * _Windows * (1.0 - flat);
+                float2 sp = float2(pw.x / 0.95, pw.y / 0.44);
+                sp.x += fmod(abs(floor(sp.y)), 2.0) * 0.5;
+                float2 sf = frac(sp);
+                float2 sw = fwidth(sp);
+                float sh = hash21(floor(sp));
+                float jx = smoothstep(0.0, 0.035 + sw.x, min(sf.x, 1.0 - sf.x));
+                float jy = smoothstep(0.0, 0.07 + sw.y, min(sf.y, 1.0 - sf.y));
+                float3 scol = col * (0.85 + 0.30 * sh) * (0.60 + 0.40 * jx * jy);
+                float sfade = saturate(1.0 - max(sw.x, sw.y) * 2.2);
+                col = lerp(col, lerp(col * 0.97, scol, sfade), stone);
+            }
 
             float2 g = IN.wuv;
 
