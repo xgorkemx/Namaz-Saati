@@ -113,3 +113,17 @@ Hepsi `osm_region.gd` içinde gerçek geometri (shader hilesi değil), tohumlu k
 - `project.godot`: `max_clustered_elements` 2048 (ışık + decal kümeleri için).
 - Bilinen sınır: decal ışığı yüzey rengini hesaba katmaz (eklenen parlaklık), yakın planda gerçek ışıklarla
   üst üste biner.
+
+## Yağmur sonrası ıslak yollar
+
+- `wet_ground.gdshader` (yeni): asfalt ve kaldırım taşları için dünya-uzayı düzlemsel PBR (Poly Haven seti,
+  eski üç-düzlemli malzemeyle aynı doku/ölçek/renk; kuru hâlde görünüm değişmedi) + `city_wetness` global'i.
+  Islakken: gözenekli kararma, düşük pürüzlülük (nem filmi), gürültü + doku boşluklarından su birikintileri
+  (düz normal, ayna gibi pürüzsüz → SSR lambaları, tabelaları, pencereleri yansıtır), birikinti kenarında koyu
+  nem halkası. Kururken önce birikintiler küçülür.
+- `EnvironmentController.wetness` / `wetness_target`: **F6** ıslak ↔ kuru; ıslanma ~4 sn, kuruma ~40 sn.
+  Önizleme/test için `--wet=0..1`.
+- Kaldırımlarda daha az birikinti (yükseltilmiş taş), asfaltta tam.
+- Bilinen sınırlar: yağmurun kendisi (damla, sıçrama, ıslak cephe/araç) yok — yalnızca "yağmur sonrası" zemin;
+  bordür yüzleri ve köprü tabliyesi eski malzemede (kuru kalır). Yansımalar ekran-uzayıdır (SSR): ekranda
+  olmayan şey yansımaz.

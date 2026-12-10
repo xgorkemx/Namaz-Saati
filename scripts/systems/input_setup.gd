@@ -69,6 +69,7 @@ func _bindings() -> Dictionary:
 		"quality_cycle": [_key(KEY_F8)],
 		"time_advance": [_key(KEY_T)],
 		"time_cycle_toggle": [_key(KEY_N)],
+		"wet_toggle": [_key(KEY_F6)],
 	}
 
 

@@ -15,6 +15,14 @@ extends Node3D
 ## Day/night cycle (N key): real minutes per in-game day.
 @export var cycle_enabled := false
 @export var day_length_minutes := 24.0
+## Ground wetness after rain, 0 dry .. 1 just rained (`city_wetness` global:
+## darker, glossier asphalt and pavers, puddles). F6 toggles the target; the
+## streets wet in ~4 s and dry out over ~40 s.
+@export_range(0.0, 1.0, 0.01) var wetness := 0.0:
+	set(v):
+		wetness = clampf(v, 0.0, 1.0)
+		RenderingServer.global_shader_parameter_set("city_wetness", wetness)
+var wetness_target := 0.0
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -26,6 +34,11 @@ var night := 0.0
 
 
 func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--wet="):
+			wetness_target = clampf(float(a.get_slice("=", 1)), 0.0, 1.0)
+			wetness = wetness_target
+	RenderingServer.global_shader_parameter_set("city_wetness", wetness)
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.shadow_enabled = true
@@ -137,6 +150,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_equal_approx(wetness, wetness_target):
+		var rate := 0.25 if wetness_target > wetness else 0.025
+		wetness = move_toward(wetness, wetness_target, rate * delta)
 	if cycle_enabled:
 		time_of_day = fmod(time_of_day + delta * 24.0 / (day_length_minutes * 60.0), 24.0)
 

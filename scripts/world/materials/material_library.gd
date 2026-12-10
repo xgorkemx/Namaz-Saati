@@ -83,6 +83,28 @@ static func get_material(id: String) -> Material:
 	return m
 
 
+## Street ground that can be wet after rain (wet_ground.gdshader, driven by
+## the `city_wetness` global). Same Poly Haven set / scale / tint as the dry
+## triplanar materials.
+static func wet_ground(id: String, puddles := 1.0, darkening := 0.5) -> ShaderMaterial:
+	var key := "wet_" + id
+	if _cache.has(key):
+		return _cache[key]
+	var g: Array = GROUND[id]
+	var base := PH + "%s/%s_" % [g[0], g[0]]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/materials/shaders/wet_ground.gdshader")
+	m.set_shader_parameter("tex_albedo", load(base + "diff_1k.jpg"))
+	m.set_shader_parameter("tex_normal", load(base + "nor_gl_1k.jpg"))
+	m.set_shader_parameter("tex_arm", load(base + "arm_1k.jpg"))
+	m.set_shader_parameter("tint", g[2])
+	m.set_shader_parameter("uv_scale", g[1])
+	m.set_shader_parameter("puddle_amount", puddles)
+	m.set_shader_parameter("darkening", darkening)
+	_cache[key] = m
+	return m
+
+
 static func _flat(c: Color, roughness: float, metallic := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c

@@ -237,6 +237,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var t: float = fmod(float(environment.get("time_of_day")) + 1.0, 24.0)
 		environment.set("time_of_day", t)
 		hud.notify("Saat %02d:%02d" % [int(t), int(fmod(t, 1.0) * 60.0)])
+	elif event.is_action_pressed("wet_toggle"):
+		var wet: bool = float(environment.get("wetness_target")) < 0.5
+		environment.set("wetness_target", 1.0 if wet else 0.0)
+		hud.notify("Zemin: %s" % ("yağmur sonrası ıslak" if wet else "kuruyor"))
 	elif event.is_action_pressed("time_cycle_toggle"):
 		var on: bool = not bool(environment.get("cycle_enabled"))
 		environment.set("cycle_enabled", on)

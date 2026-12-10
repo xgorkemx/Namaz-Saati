@@ -203,10 +203,13 @@ func _h2(p: Vector2) -> float:
 # --- Ground -------------------------------------------------------------------------
 
 func _build_ground() -> void:
-	var pedestrian := MaterialLibrary._triplanar("concrete_pavers", 0.55, Color(0.9, 0.84, 0.76))
+	# Asphalt and pavers can be wet after rain (wet_ground.gdshader).
+	var pedestrian: ShaderMaterial = MaterialLibrary.wet_ground("concrete_plaza", 0.7, 0.4).duplicate()
+	pedestrian.set_shader_parameter("uv_scale", 0.55)
+	pedestrian.set_shader_parameter("tint", Color(0.9, 0.84, 0.76))
 	var layers := [
-		["asphalt", 0.0, MaterialLibrary.get_material("asphalt")],
-		["pavement", kerb, MaterialLibrary.get_material("concrete_plaza")],
+		["asphalt", 0.0, MaterialLibrary.wet_ground("asphalt", 1.0, 0.55)],
+		["pavement", kerb, MaterialLibrary.wet_ground("concrete_plaza", 0.6, 0.4)],
 		["pedestrian", kerb + 0.006, pedestrian],
 		["park", kerb + 0.012, MaterialLibrary.get_material("grass")],
 	]
