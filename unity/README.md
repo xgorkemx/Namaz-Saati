@@ -1,6 +1,6 @@
 # Port Solano — Unity sürümü (aşama U0)
 
-Godot projesinin Unity'ye taşınan sürümü. Unity 6 LTS (6000.0.86f1), yerleşik
+Godot projesinin Unity'ye taşınan sürümü. Unity 6.3 LTS (6000.3.30f1), yerleşik
 (Built-in) çizim hattı. Sahne, prefab ya da elle yazılmış Unity YAML dosyası
 yoktur: oyun çalışırken `Assets/Scripts/Game.cs` her şeyi koddan kurar ve
 bölge verisini depo kökündeki `data/regions/` klasöründen alır (derleme
