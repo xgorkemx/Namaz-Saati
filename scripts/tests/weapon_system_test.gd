@@ -74,7 +74,10 @@ func _process(_d: float) -> void:
 		var pos := c.rig.weapon.global_position - p.global_position
 		# A different weapon instance (switch) starts a new track.
 		if c.rig.weapon == _prev_weapon:
-			_max_jump = maxf(_max_jump, pos.distance_to(_prev_weapon_pos))
+			# Normalised to a 60 fps frame: a heavy map renders slower and a
+			# smooth motion then covers more distance per frame (not a pop).
+			var j := pos.distance_to(_prev_weapon_pos) * minf(1.0, (1.0 / 60.0) / maxf(_d, 1e-4))
+			_max_jump = maxf(_max_jump, j)
 		_prev_weapon = c.rig.weapon
 		_prev_weapon_pos = pos
 
@@ -92,7 +95,9 @@ func _aim_at(target: Vector3) -> void:
 func _fire_one() -> void:
 	c.input_fire = true
 	await get_tree().physics_frame
-	await _frames(1)
+	# process_frame is emitted *before* the nodes' _process: hold the trigger
+	# through two of them so CombatController._process sees it at least once.
+	await _frames(2)
 	c.input_fire = false
 	await _frames(1)
 
@@ -113,9 +118,19 @@ func _run() -> void:
 	c.fired.connect(func(_id: StringName) -> void: _fired += 1)
 	c.hit_confirmed.connect(func(killed: bool, headshot: bool) -> void: _hits.append([killed, headshot]))
 	# Open avenue, facing +Z.
-	p.teleport_to(Vector3(-3.0, 0.0, 30.0))
-	p.model.rotation.y = 0.0
-	cam.yaw = PI
+	# An open, level street of the start region ("sprint" test anchor; the
+	# NPC and targets go up to 14 m ahead). Fallback: the old Port Solano spot.
+	var spot := Vector3(-3.0, 0.0, 30.0)
+	var yaw := 0.0
+	var region: Node = WorldManager.loaded_regions.get(WorldManager.start_region)
+	var anchor: Dictionary = region.data.get("test_anchors", {}).get("sprint", {}) if region and "data" in region else {}
+	if not anchor.is_empty():
+		var ap: Array = anchor["position"]
+		spot = Vector3(ap[0], ap[1], ap[2])
+		yaw = deg_to_rad(float(anchor.get("yaw_degrees", 0.0)))
+	p.teleport_to(spot)
+	p.model.rotation.y = yaw
+	cam.yaw = yaw + PI
 	cam.pitch = -5.0
 	await _wait(0.5)
 
@@ -203,7 +218,7 @@ func _run() -> void:
 	var switched := await _until(func() -> bool: return c.state == "idle" and r.data and r.data.id == &"rifle_std", 4.0)
 	_check("8_switching", saw_switch and switched and c.inventory.equipped == &"rifle_std",
 		"saw_switching=%s equipped=%s" % [saw_switch, c.inventory.equipped])
-	_check("7b_no_pops", _max_jump < 0.3, "max weapon jump per frame=%.3f m" % _max_jump)
+	_check("7b_no_pops", _max_jump < 0.3, "max weapon jump per 60 fps frame=%.3f m" % _max_jump)
 	_track_jump = false
 	await _shot("04_rifle_ready")
 

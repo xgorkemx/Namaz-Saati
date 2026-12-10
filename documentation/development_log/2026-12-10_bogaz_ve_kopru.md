@@ -50,3 +50,18 @@
   (fizik adımı yine 60 Hz; yalnızca daha az kare çizilir).
 - Ekran görüntüsü: `documentation/screenshots/istanbul/37_kopruden_arabayla_gecis.png` (ortada, 68 m'de).
 - Yalnızca batıdan doğuya sürüş koşuldu; `--reverse` (doğudan batıya) yazıldı ama koşulmadı.
+
+## Silah testi İstanbul haritasında (17/17)
+Silah sistemi ve karakter bu oturumda değişmedi; silah testi İstanbul haritası için düzeltildi. Üç sorun **testin
+kendisindeydi**:
+- `_fire_one` tetiği tek bir `process_frame` boyunca basılı tutuyordu. Bu sinyal düğümlerin `_process`'inden
+  *önce* yayıldığı için CombatController basışı hiç görmüyordu; kare sırasına göre bazen geçiyor bazen kalıyordu.
+  Atış, geri tepme, NPC hasarı ve pompa kontrolleri bu yüzden düşüyordu. Tetik artık iki kare basılı tutuluyor.
+  (Oyunda tuş basılı olduğu sürece her karede okunur; oyunda sorun yok.)
+- Test oyuncuyu eski Port Solano haritasının sabit noktasına `(-3, 0, 30)` ışınlıyordu; İstanbul'da orada zemin
+  ≈22 m, oyuncu toprağın içinde başlıyordu. Artık başlangıç bölgesinin "sprint" test noktası kullanılıyor.
+- `7b_no_pops` kare başına mesafeye bakıyordu; İstanbul haritasında headless ≈14 FPS (kare 0,072 s) olduğundan
+  düzgün kılıftan çekme hareketi (4,3 m/s) 0,31 m/kare görünüyordu. Ölçüm 60 FPS karesine normalize edildi
+  (sınır yine 0,3 m): 0,21 m.
+Sonuç: `godot --headless --path . -- --weapontest --no-mouse-capture` → 17/17 PASS, çıkış kodu 0.
+Not: test xvfb altında (~1 FPS, render açık) 25 dakikada bitmiyor; belgelendiği gibi headless koşulmalı.
