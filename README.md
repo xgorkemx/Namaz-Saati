@@ -245,6 +245,9 @@ Ana harita İstanbul'un iki komşu bölgesidir, ikisi de gerçek ölçekte (≈1
 Arazi gerçek: Copernicus GLO-30 yükseklik modelinden 10 m ızgara (Galata ≈48 m, Taksim ≈79 m, Karaköy ≈3 m, deniz 0).
 Sokaklar, kaldırımlar, rıhtım ve binalar yokuşu izler. Binalarda kiremit kırma çatılar, sokak cephelerinde cumba ve
 demir korkuluklu balkonlar, çatı su depoları prosedürel olarak eklenir (veri değil, kural tabanlı).
+Dükkân katlarında Türkçe isimli tabelalar vardır (64 farklı pano: bakkal, eczane, döner, kuyumcu, berber, manav…;
+hepsi jenerik/kurgusal isim, gerçek marka yok). Pano atlası `tools/signs/make_shop_signs.py` ile üretilir
+(`assets/textures/signs/shop_signs_tr.png`); geceleri ışıklı kutu gibi yanar.
 
 ```
 # DEM (repoda yok, 20 MB):

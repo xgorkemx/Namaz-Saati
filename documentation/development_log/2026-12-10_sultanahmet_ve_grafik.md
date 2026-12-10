@@ -51,3 +51,16 @@ ardından "grafik, yansımalar, binaların görünümü, gölgelendirmeler en ü
 ## Ekran görüntüleri (Maksimum, llvmpipe)
 `documentation/screenshots/istanbul/10_…17_…png`: sokak + vitrin odaları, Galata/cumba camı, Karaköy denizi,
 Beyoğlu havadan, gece İstiklal (yanan odalar), Ayasofya, Sultanahmet Camii, Galata Köprüsü.
+
+## Türk dükkân tabelaları
+
+- `tools/signs/make_shop_signs.py` 64 panoluk bir atlas üretir (4×16, her pano 512×128): bakkal, eczane (kırmızı "E"),
+  döner, kuyumcu/sarraf (siyah-altın), manav, kasap, fırın, berber, kırtasiye, büfe, esnaf lokantası, nalbur…
+  Renkler İstanbul esnaf tabelalarından esinli: kırmızı-beyaz, lacivert, yeşil, sarı-kırmızı, bordo, krem. Alüminyum
+  çerçeve, ışıklı kutu degradesi ve alt kenarda kir. İsimler jenerik; gerçek marka yok.
+- `osm_facade.gdshader`: dükkân bandı (2,95–3,6 m) her bölmede tohumdan bir pano seçer. Cephe `u` yönü taban
+  poligonunun sarım yönüne göre soldan sağa ya da sağdan sola gidebildiği için yazı ayna görünüyordu; ekran-uzayı
+  teğet çerçevesinden (`dot(T, cross(-N, B))`) yön bulunup panoya çevrilir. Mip seçimi `textureGrad` ile sürekli
+  cephe koordinatlarından yapılır (bölme sınırındaki `fract` sıçraması bulanıklaştırmasın diye).
+- Pano doku içe aktarımı: VRAM sıkıştırma (BPTC, yüksek kalite) + mipmap.
+- Görüntüler: `screenshots/istanbul/18_turk_tabelalar_gunduz.png`, `19_turk_tabelalar_gece.png`.

@@ -33,6 +33,8 @@ uniform vec3 lamp_color : source_color = vec3(1.0, 0.78, 0.5);
 uniform sampler2D room_a : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D room_b : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D room_c : source_color, filter_linear_mipmap, repeat_disable;
+// Shop sign boards: 4 x 16 atlas of 512x128 boards (tools/signs/make_shop_signs.py).
+uniform sampler2D sign_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // Room box depth in half-widths, matching the kit's one-point renders.
 uniform float room_depth = 0.72;
 uniform float window_recess = 0.18;
@@ -309,11 +311,20 @@ void fragment() {
 		float h1 = hash12(cell);
 		if (shop) {
 			float glass = band(fu, 0.07, 0.93, aa / bw) * band(v, 0.18, 2.75, aa);
-			float sign_band = band(v, 2.95, 3.55, aa);
-			vec3 sign_col = vec3(hash12(cell + 1.0), hash12(cell + 2.0), hash12(cell + 3.0));
-			// Muted shop signs: dark or cream boards with an occasional colour.
-			float sl = hash12(cell + 4.0);
-			sign_col = sl < 0.35 ? vec3(0.08, 0.08, 0.09) : (sl < 0.6 ? vec3(0.82, 0.78, 0.68) : mix(vec3(0.3), sign_col, 0.55));
+			// Named shop board (Turkish shop signs) over the shop front.
+			float sign_band = band(v, 2.95, 3.6, aa) * band(fu, 0.03, 0.97, aa / bw);
+			float sidx = floor(hash12(cell + 4.0) * 64.0);
+			vec2 tile = vec2(mod(sidx, 4.0), floor(sidx / 4.0));
+			vec2 sl = vec2((fu - 0.03) / 0.94, (3.6 - v) / 0.65);
+			// Wall u runs left-to-right or right-to-left depending on the
+			// footprint winding: read the text the right way round.
+			float mirror = dot(Tv, cross(-Nv, Bv)) < 0.0 ? -1.0 : 1.0;
+			sl.x = mirror < 0.0 ? 1.0 - sl.x : sl.x;
+			vec2 suv_s = (tile + clamp(sl, vec2(0.004, 0.01), vec2(0.996, 0.99))) / vec2(4.0, 16.0);
+			// Gradients from the continuous wall coordinates (fract() jumps at bay edges).
+			vec2 sdx = dFdx(vec2(mirror * u / (bw * 0.94), -v / 0.65)) / vec2(4.0, 16.0);
+			vec2 sdy = dFdy(vec2(mirror * u / (bw * 0.94), -v / 0.65)) / vec2(4.0, 16.0);
+			vec3 sign_col = textureGrad(sign_atlas, suv_s, sdx, sdy).rgb;
 			// Shop interior seen through the window.
 			vec2 suv = room_uv(vec2((fu - 0.07) / 0.86, (v - 0.18) / 2.57), tray, bw * 0.86, 2.57);
 			vec3 shop_room = hash12(cell + 5.0) < 0.5 ? textureLod(room_a, suv, room_lod).rgb : textureLod(room_b, suv, room_lod).rgb;
@@ -323,8 +334,10 @@ void fragment() {
 			alb = mix(alb, vec3(0.015, 0.017, 0.02), glass);
 			alb = mix(alb, sign_col, sign_band);
 			rough = mix(rough, 0.04, glass);
+			rough = mix(rough, 0.32, sign_band);
 			emit += inside * glass * (1.0 - fres);
-			emit += sign_col * sign_band * city_night * 1.2 * step(0.4, h1);
+			// Most boards are light boxes, lit from dusk.
+			emit += sign_col * sign_band * city_night * 1.1 * step(0.2, h1);
 		} else {
 			float door = step(0.82, h1) * band(fu, 0.3, 0.7, aa / bw) * band(v, 0.0, 2.6, aa);
 			float win = (1.0 - step(0.82, h1)) * band(fu, 0.28, 0.72, aa / bw) * band(v, 1.0, 2.6, aa);

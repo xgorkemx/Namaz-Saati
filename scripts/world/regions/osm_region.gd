@@ -1211,6 +1211,7 @@ func _flush_tiles() -> void:
 	facade.set_shader_parameter("room_a", load(KitLibrary.CITY_KIT + "T_lit_interior_1.png"))
 	facade.set_shader_parameter("room_b", load(KitLibrary.CITY_KIT + "T_lit_interior_2.png"))
 	facade.set_shader_parameter("room_c", load(KitLibrary.CITY_KIT + "T_dark_interior.png"))
+	facade.set_shader_parameter("sign_atlas", load("res://assets/textures/signs/shop_signs_tr.png"))
 	var roof_mat := StandardMaterial3D.new()
 	roof_mat.vertex_color_use_as_albedo = true
 	roof_mat.roughness = 0.86

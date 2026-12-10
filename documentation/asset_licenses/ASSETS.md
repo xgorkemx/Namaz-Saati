@@ -40,6 +40,12 @@ Quaternius paketlerinin (kıyafet paketi dahil) orijinal lisans metinleri bu kla
   (kutu, silindir) kuruldu — basit ama gerçek modeller; "placeholder" değil, ancak AAA detay seviyesinde de değil.
 - **Reklam afişleri:** `CityAdverts` — UI düğümlerinden (gradyan + yazı) SubViewport ile tek seferlik render. Tüm markalar
   kurgusaldır (Solano Cola, Vista Mobil, Port Solano Bank, Nova Radyo, Koru Otel); gerçek marka kullanılmadı.
+- **Türk dükkân tabelaları:** `assets/textures/signs/shop_signs_tr.png` (64 pano, 2048×2048) —
+  `tools/signs/make_shop_signs.py` ile Pillow'da üretildi, orijinal. İsimler jenerik esnaf adlarıdır (meslek + yaygın
+  ad/yer adı: "YILMAZ BAKKALİYE", "MERKEZ ECZANESİ"…); gerçek marka, zincir veya belirli bir işletme kullanılmadı.
+  Eczane panolarındaki kırmızı "E" Türkiye'deki genel eczane işaretidir. Yazı tipleri yalnızca PNG'ye çizildi, repoya
+  kopyalanmadı: Inter (SIL OFL 1.1), DejaVu Sans/Serif (Bitstream Vera lisansı), Liberation Sans/Serif (SIL OFL 1.1) —
+  Debian paketleri `fonts-inter`, `fonts-dejavu-core`, `fonts-liberation2`.
 
 ## Denenip kullanılmayanlar
 - **Poly Haven ağaçları (Aşama 2):** jacaranda_tree, island_tree_01/02, tree_small_02, searsia_lucida, quiver_tree_02 indirildi ve
